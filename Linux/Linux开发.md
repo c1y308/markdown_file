@@ -5244,34 +5244,32 @@ int main(void) {
 }
 ```
 
-# 时间库
+# 时间
 
 两种库核心都是解决两个问题：
 
-- 现在几点？例如：
+- **现在几点？**例如：
 
   ```
   2026-08-18 14:30:25
   ```
 
-  这是**现实世界时间 / wall-clock time**。
+  这是现实世界时间 / wall-clock time。
 
-- 过了多久？例如：一次 inference 花了 1.37 ms这里根本不关心：`14:30:25`而是在测：Δt=t1−t0。这是**elapsed time / duration**。
-
-  典型用途：
+- **过了多久？**例如：一次 inference 花了 1.37 ms这里根本不关心：`14:30:25`而是在测：Δt=t1− t0。这是elapsed time / duration。典型用途：
 
   - inference latency；
   - 控制周期；
   - timeout；
   - jitter。
-
+  
   这时候应该优先用：`std::chrono::steady_clock`而不是 `system_clock`。
 
 ## `<time.h>`
 
-**只有需要和 Linux/POSIX 系统接口交互时**，再直接使用 `<time.h>`。
+**只有需要和 Linux/POSIX 系统接口交互时**，才直接使用 `<time.h>`。
 
-### `time_t`/`time()`：纪元开始经过的秒数
+### `time_t` / `time()`：纪元开始经过的秒数
 
 ``` c
 time_t now = time(nullptr);
@@ -5279,9 +5277,10 @@ time_t now = time(nullptr);
 
 它通常可以理解成：**Unix Epoch→现在之间经过的秒数**。Unix Epoch 是：1970-01-01 00:00:00 UTC.
 
-但严格说，C/C++ 标准并没有要求 `time_t` 必须就是“Unix 秒数”，只是绝大多数 Linux 系统都是这么实现的。
+> 但严格说，C/C++ 标准并没有要求 `time_t` 必须就是“Unix 秒数”，只是绝大多数 Linux 系统都是这么实现的。
+>
 
-### `struct tm`/`localtime()`：把秒数拆成年月日
+### `struct tm` / `localtime()`：把秒数拆成年月日
 
 `time_t` 本身不适合人类阅读，所以有：
 
@@ -5309,13 +5308,6 @@ std::time_t now = std::time(nullptr);
 std::tm* local  = std::localtime(&now);
 ```
 
-这就把：`1787034625`解释成：
-
-```
-2026-08-18
-14:30:25
-```
-
 不过这里有两个很经典的坑：
 
 - `tm_year`不是直接的年份，而是：`year−1900`，所以：`local->tm_year + 1900`才是真实年份。
@@ -5326,7 +5318,7 @@ std::tm* local  = std::localtime(&now);
 
 > 数据有语义，但是类型系统没有表达这种语义。
 
-### `clock_t`/`clock()`：进程消耗的CPU时间
+### `clock_t` / `clock()`：进程消耗的CPU时间
 
 `clock()` 测量的通常是：进程消耗的 CPU 时间，而不是现实经过时间。比如程序：
 
@@ -5334,22 +5326,22 @@ std::tm* local  = std::localtime(&now);
 sleep(5);
 ```
 
-现实中过了：5s但这个进程可能几乎没有使用 CPU。所以：
+现实中过了：5s，但这个进程可能几乎没有使用 CPU。所以：
 
 ```
 clock()
 ```
 
-测出来可能远远不到 5 秒。
+测出来可能远远没有 5 秒。
 
-### `struct timespec`/`clock_gettime()`：可选时钟源（纳秒级）
+### `struct timespec` / `clock_gettime()`：可选时钟源（纳秒级）
 
 常用的时钟类型 (`clk_id`)，这是该函数最灵活的地方，可以根据需求选择不同的“时钟源”：
 
 | **时钟类型**               | **描述**                                                     |
 | -------------------------- | ------------------------------------------------------------ |
 | `CLOCK_REALTIME`           | **系统实时时间**（墙上时钟）。反映从 1970 年开始算经过的秒数。如果你手动修改了系统时间，它会跟着变。 |
-| `CLOCK_MONOTONIC`          | **单调时钟**。从系统启动开始计时经过的秒数，不受系统时间修改的影响（对应`std::chrono::steady_clock`）。**最适合用来测量程序运行耗时**。 |
+| `CLOCK_MONOTONIC`          | **单调时钟**。从系统启动开始计时经过的秒数，不受系统时间修改的影响（对应`std::chrono::steady_clock`）。最适合用来**测量程序运行耗时**。 |
 | `CLOCK_PROCESS_CPUTIME_ID` | **进程 CPU 时间**。统计当前进程在 CPU 上运行的总时间（不包括休眠时间）。 |
 | `CLOCK_THREAD_CPUTIME_ID`  | **线程 CPU 时间**。仅统计当前线程消耗的 CPU 时间。           |
 
@@ -5373,13 +5365,9 @@ TIMESPEC2NS(time);//一个宏: struct timespec 结构体（包含秒和纳秒）
 
 ## `<chrono>`
 
-`chrono` 的设计比 `time.h` 高一个抽象层次。它的核心只有三个概念：
+`chrono` 的设计比 `time.h` 高一个抽象层次。它的核心只有三个概念：$$Duration + Clock + TimePoint$$，把这三个搞懂，`chrono` 基本就懂了。
 
-									$$Duration + Clock + TimePoint$$
-
-把这三个搞懂，`chrono` 基本就懂了。
-
-### `duration`：一段时间
+### `duration`：时间段
 
 ```c++
 std::chrono::seconds()
@@ -5416,13 +5404,15 @@ std::chrono::duration<long long, std::milli>
 
 所以 chrono 把**数值和单位放进了类型系统**；这就是它比传统 C API 好很多的核心原因。
 
+---
+
 可以使用`.count`来获取**这个 duration 以自身单位表示的数值**：
 
 ``` c++
 std::chrono::nanoseconds d{1000};  // 返回 1000，而不是0.000001 second
 ```
 
-### `time_point`/`xxx_clock::now()`：时间点
+### `time_point` / `xxx_clock::now()`：时间点
 
 如果 `duration` 是过了多久，那么：`time_point`就是时间轴上的某个点。例如：
 
@@ -5448,7 +5438,7 @@ std::chrono::high_resolution_clock
 
 其中真正需要重点掌握前两个。
 
-### `sleep for()`和`sleep until()`
+### `sleep for()` 和 `sleep until()`
 
 chrono 还能很好地描述休眠。例如：
 
@@ -5485,7 +5475,7 @@ do_work = 0.2 ms
 sleep   = 1.0 ms
 ```
 
-实际周期就是：1.2ms而不是：1ms.还会不断发生 drift。
+实际周期就是：1.2ms 而不是：1ms.还会不断发生 drift。
 
 ------
 
@@ -5508,6 +5498,69 @@ while (running) {
     std::this_thread::sleep_until(next);
 }
 ```
+
+## 时钟采样与不确定度
+
+``` c++
+timespec begin{}, realtime{}, end{};
+// 即使这三行代码紧挨在一起执行，也不能保证它们在时间上紧密相邻
+if (::clock_gettime(CLOCK_MONOTONIC, &begin)   != 0 ||
+    ::clock_gettime(CLOCK_REALTIME, &realtime) != 0 ||
+    ::clock_gettime(CLOCK_MONOTONIC, &end)     != 0) {
+    return ClockSampleStatus::Error;
+}
+```
+
+首先需要理解，即使这三行代码紧挨在一起执行，也不能保证它们在时间上紧密相邻。因为 Linux 操作系统可能在执行过程中暂停当前线程，调度其他线程运行。
+
+<img src="assets/时钟采样被线程调度.png" alt="时钟采样被线程调度" style="zoom: 33%;" />
+
+因此进行：
+
+- 三次读钟：确定 REALTIME 读数对应的 MONOTONIC 时间所在区间。
+- 中点估计：使区间内的最大可能定位误差最小。
+- 窗口检查：拒绝不确定度过大的采样结果。
+
+三次读钟的设计并不能阻止线程被抢占（Thread Preemption），但是可以测量整个采样窗口的长度，从而判断时钟配对是否足够可靠。这是一个非常值得学习的工程思想：**无法消除的不确定性，可以尝试测量它，并拒绝不确定性过大的结果。**
+
+我们并不知道 `REALTIME` 读数对应的单调时间究竟位于哪个位置，只知道它应当位于这个区间中。在只知道实际位置位于区间内的情况下，选择中点可以使最大可能误差最小。这在数学上称为**最小最大准则（Minimax Criterion）**。但中点并不一定是实际误差最小的位置，只是它在最坏情况下具有更好的误差上界。
+
+## **时钟异常检测与恢复**
+
+正常情况下，两种时钟一起向前推进，偏移量不会突然发生很大变化。但是，如果系统日历时间发生跳变，偏移量就会相应变化。
+
+<img src="assets/时钟跳变.png" alt="时钟跳变" style="zoom:33%;" />
+
+假设 REALTIME 和 MONOTONIC 正常运行，以下数值均以 ms 为单位。
+
+| 时钟            | 第一次采样 | 第二次采样 |
+| --------------- | ---------- | ---------- |
+| REALTIME        | 100000     | 100010     |
+| MONOTONIC       | 8000       | 8010       |
+| Offset（R − M） | 92000      | 92000      |
+
+两种时钟都前进了 10 ms，因此偏移量保持不变。现在假设系统日历时间突然向前调整了 1000 ms。此时偏移量变化为：$ \Delta O=93000-92000=1000\text{ ms} $。程序通过比较两次偏移量，就可以发现时钟发生了异常变化。如果时钟读取完全准确，事情到这里就结束了。**但实际上，两次采样都可能存在误差**，通过两次 MONOTONIC 的中点，估计 REALTIME 对应的单调时间。**因为中点只是估计值，所以计算出来的 offset 也是估计值。**假如：
+
+- 第一次采样恰好低估了 0.2 ms。
+- 第二次采样恰好高估了 0.3 ms。
+- 两次误差方向相反，导致观察到的差距扩大。
+
+所以，比较两次测量值时，必须同时考虑两次测量的不确定度。因此引入**两次不确定度的跳变检测。**首先计算当前时钟偏移与上次偏移的差值：
+
+``` c++
+// 计算当前时钟偏移与上次偏移的差值
+const auto delta_ns = (current.realtime_ns - current.monotonic_ns) - previous_offset_ns;
+```
+
+再设置容差：tolerance = 1 ms + 上一次采样的不确定度+ 本次采样的不确定度。
+
+``` c++
+const auto tolerance_ns = kClockOffsetToleranceNs +previous_uncertainty_ns + current.uncertainty_ns;
+
+return delta_ns < -tolerance_ns || delta_ns > tolerance_ns;
+```
+
+本次相较于上次的偏移量的差值需要在容差范围内。
 
 # 输入设备
 

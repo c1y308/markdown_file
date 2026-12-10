@@ -129,412 +129,6 @@ TEST_F(QueueTest, MultipleElements) {
 }
 ```
 
-
-
-# Cmake
-
-## 项目入口
-
-### 最低Cmake版本声明与项目定义
-
-``` cmake
-cmake_minimum_required(VERSION 3.14)
-project(RCom VERSION 1.0.0 LANGUAGES CXX)
-```
-
-知识点：
-
-| 命令                                       | 含义                                                         |
-| ------------------------------------------ | ------------------------------------------------------------ |
-| `cmake_minimum_required(VERSION X.Y)`      | 必须放在第一行。声明构建所需的 CMake 最低版本。CMake 会根据这个版本启用对应的策略（Policy），保证行为一致性 |
-| `project (名称 VERSION x.y LANGUAGES CXX)` | 定义项目名、版本号、编程语言。LANGUAGES CXX 表示只启用 C++，CMake 不会去检测 C 编译器，加速 configure 阶段 |
-
-执行 project() 后，CMake 自动设置以下变量：
-
-- `${PROJECT_NAME} = RCom`
-- `${PROJECT_VERSION} = 1.0.0`
-- `${PROJECT_SOURCE_DIR} = /home/cat/RCom`
-- `${PROJECT_BINARY_DIR} = <build目录>`
-- `${RCom_VERSION} 系列（由项目名派生）`
-
-### C++标准设置
-
-``` cmake
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
-```
-
-知识点：
-
-| 变量                             | 作用                                                         |
-| -------------------------------- | ------------------------------------------------------------ |
-| `CMAKE_CXX_STANDARD`             | 指定 C++ 标准版本（11/14/17/20/23）                          |
-| `CMAKE_CXX_STANDARD_REQUIRED` ON | 表示如果编译器不支持该标准则报错停止。OFF 则降级到最近似标准 |
-| `CMAKE_CXX_EXTENSIONS` OFF       | 禁用编译器扩展（如 GNU 的 typeof），保证代码的标准可移植性   |
-
-这三者通常一起使用，是一种最佳实践。等价于编译选项 -std=c++17 （无 gnu++17 扩展）。
-
-### 编译器警告选项
-
-``` cmake
-if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    add_compile_options(-Wall -Wextra -Wpedantic)
-endif()
-```
-
-知识点：
-
-- `CMAKE_CXX_COMPILER_ID` ：CMake 内置变量，值为 GNU 、 Clang 、 MSVC 、 AppleClang 等
-- `MATCHES` ：CMake 的条件判断操作符，支持正则表达式
-- `add_compile_options()` ： 全局 添加编译选项，对所有 target（库/可执行文件）生效
-
-关键区别辨析：
-
-| 命令                       | 作用域                                 |
-| -------------------------- | -------------------------------------- |
-| `add_compile_options()`    | 全局，影响当前目录及所有子目录         |
-| `target_compile_options()` | 仅影响指定 target                      |
-| `set(CMAKE_CXX_FLAGS ...)` | 全局字符串追加，但不推荐（覆盖风险高） |
-
-### 设置变量 / 条件编译
-
-``` c++
-option(ENABLE_ASAN "Enable AddressSanitizer" OFF)
-option(ENABLE_TSAN "Enable ThreadSanitizer" OFF)
-
-if(ENABLE_ASAN)
-    add_compile_options(-fsanitize=address -fno-omit-frame-pointer)
-    add_link_options(-fsanitize=address)
-endif()
-if(ENABLE_TSAN)
-    add_compile_options(-fsanitize=thread -fno-omit-frame-pointer)
-    add_link_options(-fsanitize=thread)
-endif()
-```
-
-知识点—— `option() `：
-
-``` c++
-option(<变量名> "<描述>" <默认值>)
-```
-
-这是 CMake 的 布尔开关 ，默认值是 OFF 。用户可以通过命令行覆盖：
-
-``` shell
-cmake -B build -DENABLE_ASAN=ON
-cmake -B build -DENABLE_TSAN=ON
-```
-
-知识点——Sanitizer 配置要点：
-
-- ASan （AddressSanitizer）：检测内存越界、use-after-free、double-free 等
-- TSan （ThreadSanitizer）：检测数据竞争（data race）
-- ASan 和 TSan 互斥 ，不能同时开启
-- -fno-omit-frame-pointer ：保留栈帧指针，让错误报告中的调用栈更完整
-- add_link_options() ：CMake 3.13+ 引入，为链接阶段添加选项。ASan/TSan 在链接阶段也 必须 传入相同的 -fsanitize= 标志，因为它们需要链接对应的运行时库
-
-### 添加子目录
-
-``` cmake
-enable_testing()
-
-add_subdirectory(base)
-add_subdirectory(base_test)
-```
-
-知识点—— `enable_testing()` ：
-
-调用后，CMake 启用 CTest 测试框架。之后 add_test() 定义的测试才能被 ctest 命令发现和运行：
-
-``` shell
-cmake -B build
-cmake --build build
-cd build && ctest
-```
-
-知识点—— `add_subdirectory()` ：
-
-CMake 项目组织的核心命令。工作原理：
-
-1. **CMake 进入子目录，处理其中的 CMakeLists.txt**
-
-2. 子目录中定义的 target 和变量会 **向上传播** 到父作用域
-
-3. 普通变量 不会自动回传（除非使用 set(... PARENT_SCOPE) ）
-
-## 子目录
-
-### 构建库
-
-#### 创建库并添加源文件
-
-先处理 `base/` → 定义 `RCom_base` 这个` INTERFACE` 库：
-
-使用`add_library`命令来声明一个库目标，告诉 CMake 需要构建什么类型的库以及由哪些**源文件**组成。
-
-``` cmake
-add_library(<name> [STATIC | SHARED | MODULE | OBJECT | INTERFACE]
-            [EXCLUDE_FROM_ALL]
-            [source1] [source2 ...])
-```
-
-#### 库类型
-
-| 类型          | 说明                                                         |
-| :------------ | :----------------------------------------------------------- |
-| **STATIC**    | 静态库（`.a` / `.lib`），编译时链接到可执行文件              |
-| **SHARED**    | 动态库/共享库（`.so` / `.dll`），运行时加载                  |
-| **MODULE**    | 插件式动态库，不会被直接链接，通常用 `dlopen` 加载           |
-| **OBJECT**    | 只编译源文件为目标文件（`.o`/`.obj`），不打包成库，可用于后续组合 |
-| **INTERFACE** | 不生成实际的二进制文件，只携带使用要求（头文件路径、编译选项等），通常用于 header-only 库 |
-
----
-
-#### 头文件搜索路径 / 头文件传播关键字
-
-`target_include_directories` —— **指定头文件搜索路径**
-
-这个命令用于为指定的目标添加头文件包含目录。它可以精确控制这些路径的传播范围，是现代 CMake 中替代全局 `include_directories` 的推荐方式。
-
-```cmake
-target_include_directories(<target>
-    <INTERFACE|PUBLIC|PRIVATE> [头文件路径]
-    <INTERFACE|PUBLIC|PRIVATE> [头文件路径] ...)
-```
-
-- `<target>`：必须是由 `add_library` 或 `add_executable` 创建的目标。
-- **路径**项通常是绝对路径或相对路径（相对于当前 `CMakeLists.txt`），常用 `CMAKE_CURRENT_SOURCE_DIR` 来构造。
-
----
-
-是整个命令的精华，用来管理依赖关系中的包含路径传递：
-
-- `PRIVATE`：
-
-  包含目录只对 `<target>` 库自身的编译有效，不会传递给依赖它的其他目标。当一个库的源文件需要某头文件、某编译选项或某依赖库，但这些需求**完全不出现在对外接口**中时，就应该用 `PRIVATE`。
-
-  适用于：**库内部使用头文件，不暴露给使用者（极少情况）**。
-
-- `INTERFACE`：
-  包含的搜索目录不会用于 `<target>`库自己的编译，但会**传递**给直接链接了该目标的其他目标。
-  
-  适用于：header-only 库（因为 `header_only` 不编译任何源文件，所以它自身不需要 `include/`，但任何链接它的目标都需要这个路径才能找到头文件）或者**提供纯接口依赖**的场景。
-  
-- `PUBLIC`：
-  同时具有 `PRIVATE` 和 `INTERFACE` 的效果：既用于自己的编译，也传递给依赖者。
-  
-  适用于：库的公共头文件目录，**库自身和外部使用者都需要**。
-
----
-
-假设库的结构如下：
-
-```cmake
-my_lib/
-├── include/          # 公共头文件
-│   └── my_lib/
-│       └── api.h
-├── src/              # 私有实现
-│   ├── internal.h
-│   └── impl.cpp
-└── CMakeLists.txt
-```
-
-在 `CMakeLists.txt` 中应这样写：
-
-```cmake
-add_library(my_lib STATIC src/impl.cpp)
-
-target_include_directories(my_lib
-    PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}/include   # 使用者需要找到 api.h
-    PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/src       # 只有 my_lib 自己编译时需要 internal.h
-)
-```
-
-当另一个目标 `app` 链接 `my_lib` 时：
-
-```cmake
-add_executable(app main.cpp)
-target_link_libraries(app PRIVATE my_lib)
-```
-
-- `app` 会自动获得 `include/` 目录作为包含路径，从而能 `#include "my_lib/api.h"`。
-- 但 `app` **不会**获得 `src/` 目录，因此无法包含 `internal.h`，实现了良好的封装。
-- 比如`a.hpp`在库A的搜索路径中，但是在`target_include_directories`时是`private`属性；`b.cpp`链接了库A，但是`include`了`a.hpp`，会编译报错。
-
-对于 `header-only` 库（`INTERFACE` 库）：
-
-```cmake
-add_library(my_header_lib INTERFACE)
-target_include_directories(my_header_lib INTERFACE include/)
-```
-
-这里使用 `INTERFACE`，因为库本身没有编译步骤，所有包含需求都传递给使用者。
-
-如果不显式指定类型，默认行为由全局变量 `BUILD_SHARED_LIBS` 决定：`ON` 时生成动态库，`OFF` 时生成静态库。
-
-``` cmake
-add_library(RCom_base INTERFACE)0
-target_include_directories(RCom_base INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
-```
-
-### 链接库 / 生成可执行文件
-
-#### 链接库 / 链接传播关键字
-
-以 `target_link_libraries(libB XXX libA)` 为例，即「目标 `libB` 通过 XXX 权限链接目标 `libA`」，逐层拆解。
-
----
-
-`PRIVATE`：私有依赖，仅自身使用：
-
-- **对 libB 自身**：`libB` 编译、链接都会使用 `libA`，能访问 `libA` 所有公开的头文件、函数、符号。
-- 但对下游目标（比如链接 `libB` 的 app）：完全感知不到 `libA` 的存在。
-  - **不会自动继承 `libA` 的头文件搜索路径。**
-  - **不会自动链接 `libA`。**
-  - **不会继承` libA` 的任何编译选项、宏定义等属性**。
-
-**适用场景**：`libA` 只在 `libB` 的内部实现（.cpp 文件）中使用，`libB` 的公开头文件（.h）里完全不涉及 `libA` 的类型、函数、宏。
-
-> 典型例子：你的库内部用 spdlog 写日志，但对外头文件里没有任何 spdlog 相关的代码。
-
----
-
-`PUBLIC`：公开依赖，自身用且向下传递。
-
-- **对 libB 自身**：和 PRIVATE 一样，完整使用 libA。
-- 对下游目标 `app`：完整继承 `libA` 的**所有公开属性（如果库本身的`target_include_directories`为`private`则无法继承）**。
-  - **自动获得 `libA` 的头文件搜索路径**（不用再写 `target_include_directories`）
-  - **自动链接 `libA`**（不用再写 `target_link_libraries(app libA)`）
-  - **自动继承 `libA` 的编译选项、宏定义**、甚至 libA 自己的 PUBLIC 依赖（传递闭包）
-
-**适用场景**：`libB` 的公开头文件里用到了 `libA` 的内容（比如函数参数、类成员、宏定义、类型别名）。如果此时不用 PUBLIC，下游编译 libB 的头文件时会直接报错「找不到头文件」「未定义的类型」。
-
-> 典型例子：你的库头文件里用 Eigen 矩阵作为函数参数，下游调用你的函数必须认识 Eigen 类型。
-
----
-
-`INTERFACE`：接口依赖，自身不用、只传给下游。
-
-- **对 libB 自身**：`libB` 自己不会链接`libA`，编译时也不会使用 `libA` 的头文件。
-- **对下游目标 app**：和 PUBLIC 一样，完整继承 libA 的所有属性。
-
-**适用场景**：**纯头文件库**（Header-only Library）：自身没有 .cpp 实现，不需要编译链接，只用来向下游打包传递一组依赖。
-
-#### 动态库与静态库
-
-> 我有个困惑点，比如 `a` 链接了 `liba`，但是`liba` 依赖`libb`，`a `要使用`liba`的话肯定有`libb `参与啊？为什么如果`liba`使用了`private`链接了`libb`也可以？`a` 不需要链接`libb`？
-
- `PRIVATE` 的意思不是「libb 消失了」，而是**「这个依赖是 liba 的内部私事，CMake 不会自动把它透传给下游 a」**。 至于下游 a 到底要不要手动写 `target_link_libraries(a libb)`，完全取决于 liba 是**共享库**还是**静态库**，两者天差地别。
-
----
-
-动态库（SHARED）：PRIVATE 真的能彻底隐藏，a 完全不用管。 这是最符合「a 不需要链接 libb」说法的场景，也是 CMake 设计的初衷。共享库（`.so`/`.dll`/`.dylib`）是**完整的链接产物（动态库链接动态库不会复制代码，只记录依赖关系，符号只做引用标记，运行时的时候加载；链接静态库则会复制代码）**：构建 liba 的时候，链接器已经完成了 liba 和 libb 的完整符号解析。
-
-> 动态库自己是 “成品”，可以选择把依赖合并进自己内部。
-
-- **`libb` 也是动态库**：`liba` 的动态库文件里会记录「我依赖 `libb`」，但这个依赖是 `liba` 的内部信息。
-
-- **`libb` 是静态库**：`libb` 的**代码会被直接打包**进 `liba` 的动态库内部，对外完全不可见；**如果`liba` 再`PUBLIC` 链接静态库`libb` 则会传递依赖关系让`a`再次打包`libb`发生错误！（两份链接）动态库链接静态库必须用 `PRIVATE`!**
-
-当下游 `a` 链接 `liba` 时：
-
-- 编译链接阶段：`a` 只需要解析 `liba` 对外暴露的符号，**完全不需要知道 `libb` 的存在，也不需要 `libb` 的库文件**。
--  运行阶段：操作系统加载器会顺着 liba 的依赖链自动加载 libb，但这是**运行时行为**，和 a 的编译链接无关。共享库的 `PRIVATE` 依赖是真正的**封装**：下游 a 感知不到 libb，也不需要做任何额外操作，符合「a 不用链接 libb」的描述。
-
----
-
-静态库（STATIC）：**静态库的构建不调用链接器**。 静态库（`.a`/`.lib`）只是一堆目标文件（`.o`/`.obj`）的压缩归档包，它**没有链接步骤**。对静态库写 `target_link_libraries`，本质只是在 CMake 的目标属性里记录「这个静态库在使用时需要这些依赖」，并不会真的把 `libb` 的代码打包进 `liba` 里，**打包替换是链接做的事情**。
-
-> 如果 `a.cpp` 调用了 libb 的函数，`a.o` 里只会留下一个「未定义的符号占位符」；`liba.a` 里完完全全只有 liba 自己的代码，libb 的半行代码都不会出现在里面；
->
-> 静态库自己是 “半成品”，不能合并任何依赖。
-
-如果 `liba` 是静态库，且用 `PRIVATE` 链接了 `libb`：CMake 只会保证`liba` 编译时能找到 `libb` 的头文件；但 CMake **不会执行链接**把 `libb` 的目标文件合并进 `liba.a`；CMake 不会在`a`链接 `liba` 的时候，再链接 `libb`。 
-
-最终结果是：`target_link_libraries(a XXX liba)` 让`a`链接`liba`链接器会直接报 `undefined reference`（未定义的引用）——因为 `liba` 调用了 `libb` 的函数，但 `libb` 的代码根本没被链接进最终的可执行文件里，**如果`liba`是`PRIVATE`链接的`libb`库**。 
-
-两种解决方案：
-
-1. **改成 `PUBLIC` 链接**：CMake 会自动把 libb 追加到 a 的链接列表里，a 不用手动写，这是最常用的做法；
-2. **保持 `PRIVATE`，a 手动补链**：相当于你知道 liba 的内部依赖，自己手动补上 `target_link_libraries(a PRIVATE libb)`。
-
-| liba 类型     | liba 对 libb 的链接方式 | 下游 a 是否需要手动链接 libb | 核心原因                                                     |
-| ------------- | ----------------------- | ---------------------------- | ------------------------------------------------------------ |
-| 共享库 SHARED | PRIVATE                 | ❌ 不需要                     | 依赖被封装在动态库内部，编译时无感知                         |
-| 共享库 SHARED | PUBLIC                  | ❌ 不需要（自动传递）         | 会自动透传，但编译效果和 PRIVATE 接近，区别只在头文件是否可见 |
-| 静态库 STATIC | PRIVATE                 | ✅ 必须手动加（否则链接报错） | 静态库只是目标文件归档，不会合并依赖，且 CMake 不自动向下传递 |
-| 静态库 STATIC | PUBLIC                  | ❌ 不需要（自动传递）         | CMake 会自动把 libb 追加到 a 的链接列表中                    |
-
-#### 生成可执行文件
-
-``` c++
-add_executable(unbounded_queue_test
-    unbounded_queue_test.cpp
-)
-target_link_libraries(unbounded_queue_test PRIVATE  // PRIVATE 表示不对外传播(可执行文件不会被链接)
-    RCom_base
-    gtest_main
-)
-add_test(NAME unbounded_queue_test COMMAND unbounded_queue_test)  // 向CTest注册测试
-																  // NAME是名称，COMMAND 是要运行的可执行文件
-add_executable(macros_test
-    		   macros_test.cpp
-)
-    
-    
-target_link_libraries(macros_test PRIVATE
-    RCom_base
-    gtest_main
-)
-add_test(NAME macros_test COMMAND macros_test)
-
-```
-
-#### 生成的可执行文件位置
-
-`add_executable()` 在相对于项目入口的`CMakeLists.txt`的哪个子目录的 `CMakeLists.txt` 里执行，可执行文件就生成到**执行`cmake ..`的 build 文件夹中对应子目录里**。
-
-### 外部依赖
-
-``` cmake
-include(FetchContent)
-FetchContent_Declare(
-    googletest
-    GIT_REPOSITORY https://github.com/google/googletest.git
-    GIT_TAG        v1.14.0
-)
-FetchContent_MakeAvailable(googletest)
-```
-
-**FetchContent** 是 CMake 3.11 引入的模块，在 configure 阶段自动下载外部依赖。
-
-三步工作流：
-
-1. `include(FetchContent)` — 加载模块
-
-2. `FetchContent_Declare(...)` — 声明资源（但不下载）
-
-3. `FetchContent_MakeAvailable(...) `— 下载、配置、使 target 可用
-
-下载后，可以直接链接 `gtest_main` （这是 Google Test 自带的带 main 函数的库），**无需手动写 `main() `**。
-
-### target 命令族
-
-现代 CMake 推荐使用 target-centric 风格，避免全局污染：
-
-``` cmake
-add_library / add_executable          ← 定义 target
-target_include_directories()          ← 设置 include 路径
-target_compile_definitions()          ← 设置宏定义
-target_compile_options()              ← 设置编译选项
-target_link_libraries()               ← 设置链接库
-target_sources()                      ← 追加源文件
-```
-
 # 关键词
 
 关键词的两大类别：内存布局 vs 访问权限
@@ -1651,9 +1245,9 @@ CAS成功后的提交动作;
 
 也就是：**do-while 里放“准备”，CAS 成功后放“提交”。**
 
-### 内存序
+## 内存序
 
-#### 为什么要有内存序？
+### 为什么要有内存序？
 
 假设两个线程，一个写数据，一个读数据：
 
@@ -1696,23 +1290,28 @@ assert(data == 42);    // 希望这里一定成功
 
 **内存序就是在告诉编译器和CPU：**“以这个原子操作为界，它周围的普通内存访问**不允许随意跨越这条界线**。”
 
-#### 内存序的分类
+### 分类
 
 你可以把它想象成一种**单向栅栏**：
 
-- **release（释放）：** “栅栏把我之前的所有内存**写操作都关在前面**，它们谁也不能越过我跑到我后面去。”
+- **`release`（释放）：** “栅栏把我之前的所有内存**写操作都关在前面**，它们谁也不能越过我跑到我后面去。”
   这样，当别人看到我这个原子写入的值时，一定能看到那些“关在后面的”写结果。
-- **acquire（获取）：** “栅栏把我之后的所有内存**读操作都挡在后面**，它们谁也不能越过我跑到我前面去。”
+- **`acquire`（获取）：** “栅栏把我之后的所有内存**读操作都挡在后面**，它们谁也不能越过我跑到我前面去。”
   这样，当我读到别人 release 写入的那个值时，之后读到的其他数据，就都是对方 release 之前已经写好的。
-- **relaxed（无栅栏）：** 随便乱跑，只保证这个原子变量本身不撕裂。
-- **seq_cst（加双向全局栅栏）：** 不仅本地有 acquire+release 的约束，还在全局要求所有线程看到的顺序都一样，性能最重，但最符合直觉。
+- **`relaxed`（无栅栏）：** 随便乱跑，只保证这个原子变量本身不撕裂。
+- **`seq_cst`（加双向全局栅栏）：** 不仅本地有 acquire+release 的约束，还在全局要求所有线程看到的顺序都一样，性能最重，但最符合直觉。
 
-#### 内存序的选择原则
+### 内存序的选择原则
 
-- 若操作**只是修改**一个不控制其他内存的计数器，可用 `relaxed`。
-- **若一个线程发布数据，另一个线程访问数据**，使用 `release` + `acquire`。
-- **读-改-写操作**通常在循环中采用 `acquire`/`release` 或 `acq_rel`。
-- 默认 `seq_cst` 绝对安全但速度慢，逐渐替换为更精确的顺序。
+**第一：这次写入原子变量动作，是否 是独占写入 和 是否需要向另一个线程发布此前对普通内存的操作？**
+
+如果是当前线程独占写入，那么当前线程读取自己的状态，通常使用 relaxed 就够了。
+
+如果需要，就要考虑 `release`。
+
+**第二：这次读取原子变量动作，是否需要看到另一个线程此前对普通内存的写入？**
+
+如果需要，就要考虑 `acquire`。
 
 ## `std::atomic_flag`
 
@@ -1845,7 +1444,7 @@ std::strlen
 
 这三个是完全独立、互不干扰的函数，编译器靠**命名空间前缀**区分它们。
 
-**全局函数** = 不属于任何命名空间、也不属于任何类的函数，它直接暴露在 全局作用域（global scope） 里，整个程序都能访问到。
+**全局函数** = 不属于任何命名空间、也不属于任何类的函数，它直接暴露在全局作用域（global scope） 里，整个程序都能访问到。
 
 ## 前置声明
 

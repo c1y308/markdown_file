@@ -9000,6 +9000,24 @@ RK3588 PREEMPT_RT / EtherCAT 系统级故障定位与恢复
 
 # Xsens陀螺仪
 
+## 前置知识
+
+### **大端序与小端序（Endianness）**
+
+<img src="assets/大端序与小端序.png" alt="大端序与小端序" style="zoom:50%;" />
+
+注意，大端序与小端序改变的是**字节的排列顺序**，不是每个字节内部的二进制位顺序，也不会改变正确解码后的数值。当前项目**按照大端序解析** Xsens 角速度报文。Linux 官方 SocketCAN 文档也明确指出，CAN 载荷没有统一规定的默认字节序，具体的解释方式由上层协议决定。
+
+### 补码
+
+> 在模系统中，减去一个数等于加上这个数对模的补数。
+
+$b + b_{补} = 0 (mod)$，因此  $-b = b_{补}(mod)$， 因此 $a - b = a + b_{补}(mod)$。
+
+> 为什么在计算机中是取反加 1 ？ 
+
+假设位宽为 $n$，因此 $-b =  b_{补}(mod 2^n) = 2^n - b$ ，也就是$(2^n - 1) - b + 1$，$(2^n - 1)$在二进制中就是  $n$ 个 1，而**任何一个二进制数用全是 1 的二进制数去减，结果正好是将它的 0 变成 1，1 变成 0.**因此其实就是按绝对值位取反然后 + 1。
+
 ## CAN
 
 ### CAN帧的组成
@@ -9163,6 +9181,1172 @@ Linux 网络接口可以进行如下类比：
 | `vcan0`          | 虚拟 CAN 网络接口   |
 
 Linux **将 CAN 纳入统一的网络设备和 socket 接口体系**，这就是 SocketCAN 的基本设计思想。`can0` 不是 Xsens IMU 的名称，而是 Linux 主机上的 CAN 网络接口名称。如果一条 CAN 总线上连接了多个设备，那么通过同一个 `can0` 接口就可以接收这些设备发送的报文。
+
+## `socket_can_config`：端口属性配置
+
+### 前置知识
+
+### 数据类型
+
+#### `struct nlmsghdr`：netlink 消息头
+
+``` c++
+// /usr/include/linux/netlink.h
+struct nlmsghdr {
+	__u32		nlmsg_len;		// Length of message including header
+	__u16		nlmsg_type;		// Message content type
+	__u16		nlmsg_flags;	// Additional flags
+	__u32		nlmsg_seq;		// Sequence number
+	__u32		nlmsg_pid;		// Sending process port ID
+};
+```
+
+#### `struct LinkRequest`：netlink 消息
+
+``` c++
+// 构造发送给内核的消息
+struct LinkRequest {
+    nlmsghdr  header;       // 消息类型、长度、序列号、标志位（执行什么操作）
+    ifinfomsg info;         // 接口索引、状态、修改范围（操作哪个网络设备）
+    char attributes[1024];  // CAN波特率及其他扩展配置属性1（修改设备的哪些参数）
+};
+
+
+struct ifinfomsg {
+	unsigned char	ifi_family;
+	unsigned char	__ifi_pad;
+	unsigned short	ifi_type;	/* ARPHRD_* */
+	int				ifi_index;	/* Link index	*/
+	unsigned		ifi_flags;	/* IFF_* flags	*/
+	unsigned		ifi_change;	/* IFF_* change mask */
+};
+```
+
+#### `struct FdGuard`：RAII 避免内存泄漏
+
+``` c++
+// RAII 保护
+struct FdGuard {
+    explicit FdGuard(int descriptor)
+        : fd(descriptor)
+    {
+    }
+
+    ~FdGuard()
+    {
+        if (fd >= 0) {
+            ::close(fd);
+        }
+    }
+
+    FdGuard(const FdGuard&) = delete;
+    FdGuard& operator=(const FdGuard&) = delete;
+
+    int fd;
+};
+```
+
+### 辅助函数
+
+#### `add_attr()`：向 一个 message 添加属性
+
+扩展属性采用 TLV 的数据组织方式。
+
+``` c++
+// /usr/include/linux/rtnetlink.h
+struct rtattr {
+	unsigned short	rta_len;
+	unsigned short	rta_type;
+};
+
+
+// 向 netlink 的一个 message 添加属性
+bool add_attr(nlmsghdr*    header,
+              std::size_t  max_length,
+              int          type,
+              const void*  data,
+              std::size_t  data_length,
+              std::string* error)
+{
+    // type + len 与 value 的长度(扩展属性采用 TLV 的数据组织方式)
+    const std::size_t attr_length = RTA_LENGTH(data_length);
+    // 内存对齐
+    const std::size_t next_length = NLMSG_ALIGN(header->nlmsg_len) + RTA_ALIGN(attr_length);
+    if (next_length > max_length) {
+        set_error(error, "netlink request is too large");
+        return false;
+    }
+
+    // 把属性添加到消息中
+    auto* attr = reinterpret_cast<rtattr*>(
+        reinterpret_cast<char*>(header) + NLMSG_ALIGN(header->nlmsg_len));
+    attr->rta_type = type;
+    attr->rta_len  = attr_length;
+    if (data_length > 0) {
+        std::memcpy(RTA_DATA(attr), data, data_length);
+    }
+
+    header->nlmsg_len = next_length;
+    return true;
+}
+```
+
+#### `begin(end)_nested_attr`：先占位，后回填
+
+这两个函数实现的是 netlink 的**“容器属性”两阶段构造**：
+
+- `begin_nested_attr` —— 先占一个 空壳 （只有`rta_len = 4` 的头，长度未知），并把游标推进到壳后面；
+- `end_nested_attr` —— 子属性全部塞完后，回头 用游标位置反算并回填 容器的真实长度。
+
+之所以要拆成两个函数，是因为**长度在写入时根本不知道** ：netlink 的`rtattr` 必须把自己的总长度写在头部（`TLV` 的 L），而容器里要装多少东西只有塞完才知道，所以只能“先占位、后回填”。这和`std::vector` 先`reserve` 再`push_back` 最后才知道`size()` 是同一类问题。
+
+``` c++
+rtattr* begin_nested_attr(nlmsghdr*    header,
+                          std::size_t  max_length,
+                          int          type,
+                          std::string* error)
+{
+    // 只先占 4 字节的容器头(type + len)
+    const std::size_t attr_length = RTA_LENGTH(0);
+    // 内存对齐
+    const std::size_t next_length = NLMSG_ALIGN(header->nlmsg_len) + RTA_ALIGN(attr_length);
+    if (next_length > max_length) {
+        set_error(error, "netlink nested request is too large");
+        return nullptr;
+    }
+
+    // 把属性添加到消息中
+    auto* attr = reinterpret_cast<rtattr*>(
+        reinterpret_cast<char*>(header) + NLMSG_ALIGN(header->nlmsg_len));
+    attr->rta_type = type;
+    attr->rta_len  = attr_length;
+
+    header->nlmsg_len = next_length;
+    return attr;
+}
+
+
+void end_nested_attr(nlmsghdr* header, rtattr* attr)
+{
+    attr->rta_len = static_cast<unsigned short>(
+        reinterpret_cast<char*>(header) + header->nlmsg_len -
+        reinterpret_cast<char*>(attr));
+}
+```
+
+#### `send_request_and_wait_ack()`：发送请求并等待确认
+
+构造要发送的完整的 `message`：
+
+``` c++
+// 发送请求并等待确认
+bool send_request_and_wait_ack(int                fd,
+                               nlmsghdr*          request,
+                               const std::string& operation,
+                               std::string*       error)
+{
+    // 结构体被零初始化，其 nl_pid 为0，表示通信目标是 Linux 内核
+    sockaddr_nl kernel_address{};
+    kernel_address.nl_family = AF_NETLINK;
+
+    // 指定要发送的数据及其长度
+    iovec iov{};
+    iov.iov_base = request;
+    iov.iov_len  = request->nlmsg_len;
+
+    // 要发送的完整 message
+    msghdr message{};
+    message.msg_name    = &kernel_address;
+    message.msg_namelen = sizeof(kernel_address);
+    message.msg_iov     = &iov;
+    message.msg_iovlen  = 1;
+```
+
+调用`sendmsg()`发送`message`：
+
+``` c++
+    const auto deadline = std::chrono::steady_clock::now() + kAckTimeout;
+    if (::sendmsg(fd, &message, MSG_DONTWAIT) < 0) {
+        set_error(error, errno_message(operation + " send", errno));
+        return false;
+    }
+```
+
+随后利用**`pollfd`和非阻塞查询结果**：
+
+``` c++
+    char buffer[8192];
+    while (true) {
+        const auto remaining_time = deadline - std::chrono::steady_clock::now();
+        if (remaining_time <= std::chrono::steady_clock::duration::zero()) {
+            set_error(error, operation + ": ACK timeout after 1000 ms");
+            return false;
+        }
+        // 向上取整至毫秒；中断或无关消息不能重置本请求的截止时间。
+        const int timeout_ms = static_cast<int>(
+            std::chrono::ceil<std::chrono::milliseconds>(remaining_time).count());
+
+        // poll 等待数据到达
+        pollfd pending{fd, POLLIN, 0};
+        const int ready = ::poll(&pending, 1, timeout_ms);
+        if (ready < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            set_error(error, errno_message(operation + " poll ack", errno));
+            return false;
+        }
+        if (ready == 0) {
+            set_error(error, operation + ": ACK timeout after 1000 ms");
+            return false;
+        }
+        if ((pending.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
+            set_error(error, operation + ": ACK poll revents=" +
+                      std::to_string(pending.revents));
+            return false;
+        }
+        if ((pending.revents & POLLIN) == 0) {
+            continue;
+        }
+```
+
+`POLLIN` 了，调用 `recv()` 从 socket 接受数据：
+
+``` c++
+        const ssize_t received = ::recv(fd, buffer, sizeof(buffer), MSG_DONTWAIT);
+        if (received < 0) {
+            if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) {
+                continue;
+            }
+            set_error(error, errno_message(operation + " receive ack", errno));
+            return false;
+        }
+
+        int remaining = static_cast<int>(received);
+        for (auto* header = reinterpret_cast<nlmsghdr*>(buffer);
+             NLMSG_OK(header, remaining);
+             header = NLMSG_NEXT(header, remaining)) {
+            // 通过序列号检查是否是本请求的确认
+            if (header->nlmsg_seq != request->nlmsg_seq) {
+                continue;
+            }
+            // 发生错误
+            if (header->nlmsg_type == NLMSG_ERROR) {
+                if (header->nlmsg_len < NLMSG_LENGTH(sizeof(nlmsgerr))) {
+                    set_error(error, operation + ": short netlink error ack");
+                    return false;
+                }
+
+                const auto* ack =
+                    reinterpret_cast<const nlmsgerr*>(NLMSG_DATA(header));
+                if (ack->error == 0) {
+                    return true;
+                }
+
+                set_error(error, errno_message(operation, -ack->error));
+                return false;
+            }
+            // 确认完成
+            if (header->nlmsg_type == NLMSG_DONE) {
+                return true;
+            }
+        }
+    }
+}
+```
+
+### 接口函数
+
+#### `configure_socket_can_interface()`：一次完整配置
+
+> 由`XsensMtiCanReader::start()`调用。
+
+首先把接口名转换为接口索引：
+
+``` c++
+// 配置 SocketCAN 接口的 bitrate；如果 error 不为空，则返回失败原因。
+// ip link set can0 down（关闭 CAN 接口）
+// ip link set can0 type can bitrate 250000（设置 CAN 接口波特率）
+// ip link set can0 up  （重新启用 CAN 接口）
+bool configure_socket_can_interface(const std::string& interface_name,
+                                    int                bitrate,
+                                    std::string*       error)
+{
+    std::string local_error;
+    std::string* out_error = error != nullptr ? error : &local_error;
+
+    // 校验参数合法性
+    if (!validate_socket_can_config(interface_name, bitrate, out_error)) {
+        if (error == nullptr) {
+            std::cerr << "[HARDWARE ERROR] Cannot configure CAN interface "
+                      << interface_name << ": " << local_error << std::endl;
+        }
+        return false;
+    }
+
+    // 把接口名转换为接口索引
+    const unsigned int ifindex = if_nametoindex(interface_name.c_str());
+    if (ifindex == 0) {
+        set_error(out_error,
+                  errno_message("find CAN interface " + interface_name, errno));
+        if (error == nullptr) {
+            std::cerr << "[HARDWARE ERROR] Cannot configure CAN interface "
+                      << interface_name << ": " << local_error << std::endl;
+        }
+        return false;
+    }
+```
+
+创建与内核通信的 Netlink socket：
+
+``` c++
+    // 创建与内核通信的 Netlink socket
+    FdGuard fd{::socket(AF_NETLINK, SOCK_RAW | SOCK_CLOEXEC, NETLINK_ROUTE)};
+    if (fd.fd < 0) {
+        set_error(out_error, errno_message("open rtnetlink socket", errno));
+        if (error == nullptr) {
+            std::cerr << "[HARDWARE ERROR] Cannot configure CAN interface "
+                      << interface_name << ": " << local_error << std::endl;
+        }
+        return false;
+    }
+    // 保存接口原来的 UP/DOWN 状态
+    ifreq interface{};
+    std::strncpy(interface.ifr_name, interface_name.c_str(), IFNAMSIZ - 1);
+    if (::ioctl(fd.fd, SIOCGIFFLAGS, &interface) < 0) {
+        set_error(out_error, errno_message("read original CAN interface flags", errno));
+        if (error == nullptr) {
+            std::cerr << "[HARDWARE ERROR] Cannot configure CAN interface "
+                      << interface_name << ": " << local_error << std::endl;
+        }
+        return false;
+    }
+    const bool originally_up = (interface.ifr_flags & IFF_UP) != 0;
+```
+
+依次关闭接口、设置波特率、重新启用：
+
+``` c++
+    unsigned int sequence = 1;
+    if (!set_link_up(fd.fd, sequence++, ifindex, false, out_error)   ||
+        !set_can_bitrate(fd.fd, sequence++, ifindex, bitrate, out_error) ||
+        !set_link_up(fd.fd, sequence++, ifindex, true, out_error)) {
+        // 即使 ACK 超时，请求也可能已生效；恢复也只尝试一次并受同样超时约束。
+        // 只恢复原 UP/DOWN，不回滚可能已经改变的 bitrate。
+        std::string recovery_error;
+        const std::string original_state = originally_up ? "UP" : "DOWN";
+        if (set_link_up(fd.fd, sequence++, ifindex, originally_up, &recovery_error)) {
+            *out_error += "; original " + original_state + " state restored";
+        } else {
+            *out_error += "; failed to restore original " + original_state +
+                          " state: " + recovery_error;
+        }
+        if (error == nullptr) {
+            std::cerr << "[HARDWARE ERROR] Cannot configure CAN interface "
+                      << interface_name << ": " << local_error << std::endl;
+        }
+        return false;
+    }
+
+    std::cout << "[HARDWARE] SocketCAN configured: " << interface_name
+              << " bitrate=" << bitrate << std::endl;
+    return true;
+}
+```
+
+#### `set_link_up()`：开启/关闭 CAN 口
+
+``` c++
+bool set_link_up(int          fd,
+                 unsigned int sequence,
+                 unsigned int ifindex,
+                 bool         up,
+                 std::string* error)
+{
+    LinkRequest request{};
+    request.header.nlmsg_len   = NLMSG_LENGTH(sizeof(ifinfomsg));
+    request.header.nlmsg_type  = RTM_NEWLINK;
+    request.header.nlmsg_flags = NLM_F_REQUEST | NLM_F_ACK;
+    request.header.nlmsg_seq   = sequence;
+    request.info.ifi_family    = AF_UNSPEC;
+    request.info.ifi_index     = static_cast<int>(ifindex);
+    request.info.ifi_flags     = up ? IFF_UP : 0;
+    request.info.ifi_change    = IFF_UP;
+
+    return send_request_and_wait_ack(
+        fd, &request.header, up ? "set CAN interface up" :
+                                  "set CAN interface down", error);
+}
+
+```
+
+#### `set_can_bitrate()`：配置 CAN 口波特率
+
+``` c++
+bool set_can_bitrate(int          fd,
+                     unsigned int sequence,
+                     unsigned int ifindex,
+                     int          bitrate,
+                     std::string* error)
+{
+    LinkRequest request{};
+    request.header.nlmsg_len   = NLMSG_LENGTH(sizeof(ifinfomsg));
+    request.header.nlmsg_type  = RTM_NEWLINK;
+    request.header.nlmsg_flags = NLM_F_REQUEST | NLM_F_ACK;
+    request.header.nlmsg_seq   = sequence;
+    request.info.ifi_family    = AF_UNSPEC;
+    request.info.ifi_index     = static_cast<int>(ifindex);
+
+    rtattr* link_info =
+        begin_nested_attr(&request.header, sizeof(request), IFLA_LINKINFO, error);
+    if (link_info == nullptr) {
+        return false;
+    }
+    const char can_kind[] = "can";
+    if (!add_attr(&request.header,
+                  sizeof(request),
+                  IFLA_INFO_KIND,
+                  can_kind,
+                  sizeof(can_kind),
+                  error)) {
+        return false;
+    }
+
+    rtattr* info_data =
+        begin_nested_attr(&request.header, sizeof(request), IFLA_INFO_DATA, error);
+    if (info_data == nullptr) {
+        return false;
+    }
+
+    can_bittiming bit_timing{};
+    bit_timing.bitrate = static_cast<__u32>(bitrate);
+    if (!add_attr(&request.header,
+                  sizeof(request),
+                  IFLA_CAN_BITTIMING,
+                  &bit_timing,
+                  sizeof(bit_timing),
+                  error)) {
+        return false;
+    }
+
+    end_nested_attr(&request.header, info_data);
+    end_nested_attr(&request.header, link_info);
+
+    return send_request_and_wait_ack(
+        fd, &request.header, "set CAN bitrate", error);
+}
+```
+
+
+
+
+
+## `socket_can_port`：接受内核数据
+
+### 前置知识
+
+#### `struct can_frame`：CAN 帧
+
+``` c++
+/usr/include/linux/can.h
+    
+struct can_frame {
+    canid_t can_id;  /* 32 bit CAN_ID + EFF/RTR/ERR flags */
+    union {
+        /* CAN frame payload length in byte (0 .. CAN_MAX_DLEN)
+         * was previously named can_dlc so we need to carry that
+         * name for legacy support
+         */
+        __u8 len;
+        __u8 can_dlc; /* deprecated */
+    } __attribute__((packed)); /* disable padding added in some ABIs */
+    __u8 __pad; /* padding */
+    __u8 __res0; /* reserved / padding */
+    __u8 len8_dlc; /* optional DLC for 8 byte payload length (9 .. 15) */
+    __u8 data[CAN_MAX_DLEN] __attribute__((aligned(8)));
+};
+```
+
+#### `struct msghdr`：消息头
+
+``` c++
+/* Structure describing messages sent by `sendmsg' and received by `recvmsg'.  */
+struct msghdr
+  {
+    void *msg_name;		/* Address to send to/receive from.  */
+    socklen_t msg_namelen;	/* Length of address data.  */
+
+    struct iovec *msg_iov;	/* Vector of data to send/receive into.  */
+    size_t msg_iovlen;		/* Number of elements in the vector.  */
+
+    void *msg_control;		/* Ancillary data (eg BSD filedesc passing). */
+    size_t msg_controllen;	/* Ancillary data buffer length.
+				   !! The type should be socklen_t but the
+				   definition of the kernel is incompatible
+				   with this.  */
+
+    int msg_flags;		/* Flags on received message.  */
+  };
+```
+
+#### `setsockopt()`：设置内核属性
+
+``` c++
+int setsockopt(
+    int sockfd,				// 修改哪个 Socket
+    int level,				// 修改的选项位于哪个协议层
+    int optname,			// 修改什么选项
+    const void* optval,		// 配置数据的地址
+    socklen_t optlen		// 配置数据的总字节数
+);
+```
+
+由于不同的 Socket 选项需要不同类型的配置数据，所以使用 `const void*` 接收数据地址，再通过 `optlen` 告诉内核配置数据有多大。
+
+##### `CAN_RAW_ERR_FILTER`：开启内核报文过滤
+
+> 本轮需要特别掌握两个容易混淆的概念：**掩码决定比较哪些位，目标值决定这些位应该是什么；内核过滤与应用程序过滤承担不同的职责。**
+
+在之前的学习中，我们已经知道 Linux 会将接收到的报文放入 Socket 接收队列，然后由 Reader 调用 `recvmsg()` 取出。假设机器人总线上同时存在 IMU、电机控制器和电池管理系统。
+
+<img src="../Linux/Linux开发/CAN过滤.png" alt="CAN过滤" style="zoom:50%;" />
+
+内核过滤主要具有以下优势：
+
+- 减少无关报文占用 Socket 接收队列，在高负载总线上，降低无关报文造成接收队列积压的风险。
+- 减少 Reader 处理无关报文的开销，减少用户态 `recvmsg()` 调用次数。
+
+但需要注意，**SocketCAN 内核过滤不会降低物理 CAN 总线上的通信负载**。其他设备仍然会正常发送报文。
+
+``` c++
+struct can_filter {
+    canid_t can_id;		// 匹配什么值？
+    canid_t can_mask;	// 哪些二进制位需要参与比较？
+};
+```
+
+Linux 的过滤匹配公式为：
+
+``` c++
+(received_can_id & can_mask) == (can_id & can_mask)
+```
+
+---
+
+**如何精确匹配 Xsens 的标准数据帧？**
+
+``` c++
+can_filter filter{};
+
+filter.can_id = 0x032;
+filter.can_mask = CAN_EFF_FLAG | CAN_SFF_MASK | CAN_RTR_FLAG;
+
+int result = setsockopt(
+    fd_,
+    SOL_CAN_RAW,
+    CAN_RAW_FILTER,
+    filter,
+    sizeof(filter)
+);
+
+
+// 只接收 ID 为 0x032 的扩展数据帧，不允许标准帧和远程请求帧
+filter.can_id = 0x032 | CAN_EFF_FLAG;
+filter.can_mask =  CAN_EFF_FLAG | CAN_EFF_MASK | CAN_RTR_FLAG;
+```
+
+---
+
+**如果需要接收多个 Xsens ID 呢？**如果希望内核只接收这三种标准数据帧，可以这样编写：
+
+``` c++
+const canid_t mask = CAN_SFF_MASK | CAN_EFF_FLAG | CAN_RTR_FLAG;
+
+struct can_filter filters[] = {
+    {0x005, mask},
+    {0x021, mask},
+    {0x032, mask}
+};
+
+int result = setsockopt(
+    fd_,
+    SOL_CAN_RAW,
+    CAN_RAW_FILTER,
+    filters,
+    sizeof(filters)
+);
+```
+
+默认情况下，**多个 CAN 过滤器之间采用逻辑或（OR）的关系**。只要满足其中任意一个过滤条件，报文就可以通过。
+
+---
+
+默认情况下，CAN RAW Socket 的普通报文过滤规则允许接收所有匹配接口上的普通经典 CAN 帧，而**错误通知默认不接收，需单独订阅**。假设采用以下配置：
+
+``` c++
+can_err_mask_t err_mask = CAN_ERR_BUSOFF | CAN_ERR_TX_TIMEOUT;
+
+setsockopt(
+    fd_,
+    SOL_CAN_RAW,
+    CAN_RAW_ERR_FILTER,
+    &err_mask,
+    sizeof(err_mask)
+);
+```
+
+它表示订阅两种错误通知：
+
+- `CAN_ERR_BUSOFF`：CAN 控制器进入 Bus-off 状态。
+- `CAN_ERR_TX_TIMEOUT`：发送超时错误。
+
+##### `SO_TIMESTAMPNS_NEW`：开启接受时间戳
+
+接收时间戳属于 Linux Socket 通用功能，并非 CAN 独有的功能，因此位于`SOL_SOCKET`通用选项层。
+
+``` c++
+const int enable_timestamp = 1;
+
+setsockopt(
+    fd_,
+    SOL_SOCKET,				// Socket 通用选项层
+    SO_TIMESTAMPNS_NEW,		// 启用纳秒形式的接收时间戳
+    &enable_timestamp,		// 配置值的地址
+    sizeof(enable_timestamp)
+);
+```
+
+### 数据结构
+
+#### `enum ReadIssue`：读取失败的原因
+
+``` c++
+// 接收失败或丢帧的原因，用于日志与诊断。
+enum class ReadIssue {
+    None,
+    TimestampMissing,   // 内核未附带 RX 时间戳
+    TimestampInvalid,   // 时间戳换算结果非法
+    ClockSampleWindowExceeded,
+    ClockSampleUnavailable,
+    ClockStepDetected,
+    TimestampTooOld,
+    TimestampNonMonotonic,
+    SocketError,
+    ClockBaselineRecovered,
+    ClockRecoveryFailed,
+};
+
+ReadIssue last_read_issue_{ReadIssue::None};    // 诊断最后一次 socket 读取失败原因
+ReadIssue last_read_issue() const { return last_read_issue_; }
+```
+
+
+
+### 接口函数
+
+#### `open()`：通过 socket 绑定端口
+
+> 把一个接口名字符串，变成一个"已绑定、非阻塞、带时间戳与丢包统计、并且时钟基线已就绪"的 CAN RAW socket 。它是整个端口对象从"空闲"到"可用"的唯一入口，失败时保证对象仍处于"未打开"状态。
+
+首先进行幂等重置和接口名长度检查：让`open` 可以被重复调用：先回收资源，再把 6 个运行时状态清零。
+
+``` c++
+bool SocketCanPort::open(const std::string& interface_name)
+{
+    // 关闭旧资源，重置本次打开的状态
+    if (fd_ >= 0) {
+        close();
+    }
+    last_published_ns_ = 0;
+    clock_offset_ns_   = 0;
+    clock_uncertainty_ns_   = 0;
+    last_socket_drop_count_ = 0;
+    socket_rx_dropped_ = 0;
+    last_read_issue_   = ReadIssue::None;
+    
+    // 检查接口名长度
+    if (interface_name.size() >= IFNAMSIZ) {
+        std::cerr << "[HARDWARE ERROR] CAN interface name is too long: "
+                  << interface_name << std::endl;
+        return false;
+    }
+```
+
+创建 CAN RAW socket，并且设置为**非阻塞模式**：标准"先读再改"的写法：必须`F_GETFL` 拿到原有标志再`| O_NONBLOCK` ，不能直接`F_SETFL, O_NONBLOCK` （那会清掉其他标志） 。
+
+``` c++
+    // 创建 CAN RAW socket
+    fd_ = ::socket(PF_CAN, SOCK_RAW, CAN_RAW);
+    if (fd_ < 0) {
+        std::cerr << "[HARDWARE ERROR] Cannot open SocketCAN socket: "
+                  << std::strerror(errno) << std::endl;
+        return false;
+    }
+
+    // 把 socket 设置成非阻塞
+    const int flags = fcntl(fd_, F_GETFL, 0); // 先读已有flag
+    if (flags < 0 || fcntl( fd_, F_SETFL, flags | O_NONBLOCK) < 0) {  // 添加非阻塞
+        std::cerr << "[HARDWARE ERROR] Cannot set CAN socket nonblocking: "
+                  << std::strerror(errno) << std::endl;
+        ::close(fd_);
+        fd_ = -1;
+        return false;
+    }
+```
+
+通过`setsockopt()`配置 socket 属性：**启用接收时间戳和溢出计数**：
+
+``` c++
+    // 启用接收时间戳和溢出计数
+    const int enable_timestamp = 1;
+    if (::setsockopt(fd_, SOL_SOCKET, SO_TIMESTAMPNS_NEW,
+                     &enable_timestamp, sizeof(enable_timestamp)) < 0) {
+        std::cerr << "[HARDWARE ERROR] Cannot enable CAN RX timestamps: "
+                  << std::strerror(errno) << std::endl;
+        ::close(fd_);
+        fd_ = -1;
+        return false;
+    }
+
+	// 启用接收队列溢出计数
+    const int enable_overflow = 1;
+    if (::setsockopt(fd_,
+                     SOL_SOCKET,
+                     SO_RXQ_OVFL,
+                     &enable_overflow,
+                     sizeof(enable_overflow)) < 0) {
+        std::cerr << "[HARDWARE ERROR] Cannot enable CAN socket RX drop accounting: "
+                  << std::strerror(errno) << std::endl;
+        ::close(fd_);
+        fd_ = -1;
+        return false;
+    }
+```
+
+**启用投递控制器错误**：raw socket 默认 `err_mask` 为 0，不投递错误帧；开启后控制器溢出、bus-off、RESTARTED 错误帧会投递到应用层，便于统计和告警。
+
+``` c++
+    const can_err_mask_t err_mask = CAN_ERR_CRTL | CAN_ERR_BUSOFF | CAN_ERR_RESTARTED;
+    if (::setsockopt(fd_,
+                     SOL_CAN_RAW,
+                     CAN_RAW_ERR_FILTER,
+                     &err_mask,
+                     sizeof(err_mask)) < 0) {
+        std::cerr << "[HARDWARE ERROR] Cannot enable CAN error frames: "
+                  << std::strerror(errno) << std::endl;
+        ::close(fd_);
+        fd_ = -1;
+        return false;
+    }
+```
+
+然后**查询接口名对应的内核索引（socket绑定 sockaddr_can 地址使用）**：
+
+``` c++
+    // 查询接口名对应的内核索引
+    ifreq ifr = {};
+    std::strncpy(ifr.ifr_name, interface_name.c_str(), IFNAMSIZ - 1);
+    if (ioctl(fd_, SIOCGIFINDEX, &ifr) < 0) {
+        std::cerr << "[HARDWARE ERROR] Cannot find CAN interface "
+                  << interface_name << ": " << std::strerror(errno)
+                  << std::endl;
+        ::close(fd_);
+        fd_ = -1;
+        return false;
+    }
+    // socket绑定sockaddr_can地址(其实就是查询到的内核索引)
+    sockaddr_can addr = {};
+    addr.can_family   = AF_CAN;
+    addr.can_ifindex  = ifr.ifr_ifindex;
+
+    // 绑定前，先建立两个主机时钟之间的转换基准
+    detail::ClockSample initial_sample;
+    const auto initial_status = sample_clock_with_retry(initial_sample);
+    if (initial_status != detail::ClockSampleStatus::Ok) {
+        last_read_issue_ = initial_status == detail::ClockSampleStatus::WindowExceeded
+                              ? ReadIssue::ClockSampleWindowExceeded
+                              : ReadIssue::ClockSampleUnavailable;
+        std::cerr << "[HARDWARE ERROR] Cannot establish CAN timestamp baseline: "
+                  << read_issue_name(last_read_issue_) << std::endl;
+        ::close(fd_);
+        fd_ = -1;
+        return false;
+    }
+    clock_offset_ns_      = initial_sample.realtime_ns - initial_sample.monotonic_ns;
+    clock_uncertainty_ns_ = initial_sample.uncertainty_ns;
+
+    // 进行绑定
+    if (bind(fd_, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) < 0) {
+        std::cerr << "[HARDWARE ERROR] Cannot bind CAN interface "
+                  << interface_name << ": " << std::strerror(errno)
+                  << std::endl;
+        ::close(fd_);
+        fd_ = -1;
+        return false;
+    }
+
+    interface_name_ = interface_name;
+    std::cout << "[HARDWARE] SocketCAN opened: " << interface_name_
+              << std::endl;
+    return true;
+}
+```
+
+#### `close()`：显示关闭
+
+``` c++
+void SocketCanPort::close()
+{
+    last_published_ns_ = 0;
+    last_read_issue_   = ReadIssue::None;
+    if (fd_ >= 0) {
+        ::close(fd_);
+        fd_ = -1;
+        std::cout << "[HARDWARE] SocketCAN closed" << std::endl;
+    }
+}
+```
+
+#### `wait_readable()`：事件等待
+
+事件等待（Event-driven I/O）：
+
+``` c++
+int SocketCanPort::wait_readable(int timeout_ms)
+{
+    if (fd_ < 0) {
+        return -1;
+    }
+
+    // 使用 poll 监听 socket 可读事件
+    pollfd pfd{};
+    pfd.fd     = fd_;
+    pfd.events = POLLIN; // 等待 socket 有数据
+    const int ready = poll(&pfd, 1, timeout_ms);
+    if (ready < 0) {
+        if (errno == EINTR) {
+            return 0;
+        }
+        std::cerr << "[HARDWARE ERROR] CAN poll failed: "
+                  << std::strerror(errno) << std::endl;
+        return -1;
+    }
+    if (ready == 0) {
+        return 0;
+    }
+
+    if ((pfd.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
+        std::cerr << "[HARDWARE ERROR] CAN poll revents=0x"
+                  << std::hex << pfd.revents << std::dec << std::endl;
+        return -1;
+    }
+
+    if ((pfd.revents & POLLIN) != 0) {
+        return 1;
+    }
+    return 0;
+}
+```
+
+#### `read_nonblocking()`：非阻塞读取
+
+``` c++
+// 非阻塞读取 （Non-blocking I/O）
+int SocketCanPort::read_nonblocking(can_frame& frame, std::int64_t* receive_timestamp_ns)
+{
+    if (receive_timestamp_ns != nullptr) {
+        *receive_timestamp_ns = 0;
+    }
+    last_read_issue_ = ReadIssue::None;
+    if (fd_ < 0) {
+        last_read_issue_ = ReadIssue::SocketError;
+        return kReadFatal;
+    }
+
+    // 存储控制消息的缓冲区（时间戳和溢出计数）
+    alignas(cmsghdr) unsigned char control[
+        CMSG_SPACE(sizeof(__kernel_timespec)) + CMSG_SPACE(sizeof(std::uint32_t))];
+    msghdr message{};    
+    iovec payload{&frame, sizeof(frame)};
+    ssize_t bytes_read;
+
+    // 调用 recvmsg 读取 CAN 帧和控制消息（时间戳、溢出计数）
+    do {
+        std::memset(control, 0, sizeof(control));
+        message = {};
+        message.msg_iov     = &payload; // 接受数据缓冲区描述符
+        message.msg_iovlen  = 1;
+        message.msg_control     = control;
+        message.msg_controllen  = sizeof(control);
+        bytes_read = ::recvmsg(fd_, &message, 0);
+    } while (bytes_read < 0 && errno == EINTR);
+    if (bytes_read < 0) {
+        if (errno == EAGAIN || errno == EWOULDBLOCK) {
+            return kReadNoData;
+        }
+        last_read_issue_ = ReadIssue::SocketError;
+        std::cerr << "[HARDWARE ERROR] CAN read failed: "
+                  << std::strerror(errno) << std::endl;
+        return kReadFatal;
+    }
+    // 读取到的数据字节数不对
+    if (bytes_read != CAN_MTU) {
+        last_read_issue_ = ReadIssue::SocketError;
+        std::cerr << "[HARDWARE ERROR] CAN read returned " << bytes_read
+                  << " bytes, expected " << CAN_MTU << std::endl;
+        return kReadFatal;
+    }
+
+    detail::ReceiveMetadata metadata;
+    const bool metadata_valid = detail::receive_metadata(message, metadata);
+    if (metadata.has_socket_drop_count) {
+        // 内核计数为 uint32，显式无符号差值同时处理首次累计值及回绕。
+        socket_rx_dropped_ += static_cast<std::uint32_t>(
+            metadata.socket_drop_count - last_socket_drop_count_);
+        last_socket_drop_count_ = metadata.socket_drop_count;
+    }
+    if (!metadata_valid) {
+        // 内核时间戳缺失属于配置/API 故障，逐帧丢弃会变成静默失效，保持致命。
+        last_read_issue_ = ReadIssue::TimestampMissing;
+        std::cerr << "[HARDWARE ERROR] CAN RX timestamp missing or invalid; "
+                     "reopen required" << std::endl;
+        return kReadFatal;
+    }
+
+    detail::ClockSample sample;
+    const auto sample_status = sample_clock_with_retry(sample);
+    if (sample_status 	!= detail::ClockSampleStatus::Ok) {
+        last_read_issue_ = sample_status == detail::ClockSampleStatus::WindowExceeded
+                              ? ReadIssue::ClockSampleWindowExceeded
+                              : ReadIssue::ClockSampleUnavailable;
+        return kReadDropped;
+    }
+    if (detail::clock_step_detected(clock_offset_ns_, clock_uncertainty_ns_, sample)) {
+        return recover_clock_baseline() ? kReadDropped : kReadFatal;
+    }
+    clock_offset_ns_ = sample.realtime_ns - sample.monotonic_ns;
+    clock_uncertainty_ns_ = sample.uncertainty_ns;
+
+    std::int64_t monotonic_ns = 0;
+    const auto conversion = detail::convert_frame_timestamp(
+        metadata.realtime_ns, sample, last_published_ns_, monotonic_ns);
+    if (conversion != detail::FrameTimestampStatus::Ok) {
+        switch (conversion) {
+            case detail::FrameTimestampStatus::BackwardStep:
+                last_read_issue_ = ReadIssue::ClockStepDetected;
+                return kReadFatal;
+            case detail::FrameTimestampStatus::TooOld:
+                last_read_issue_ = ReadIssue::TimestampTooOld;
+                break;
+            case detail::FrameTimestampStatus::NonMonotonic:
+                last_read_issue_ = ReadIssue::TimestampNonMonotonic;
+                break;
+            default:
+                last_read_issue_ = ReadIssue::TimestampInvalid;
+                break;
+        }
+        return kReadDropped;
+    }
+
+    last_published_ns_ = monotonic_ns;
+    if (receive_timestamp_ns != nullptr) {
+        *receive_timestamp_ns = monotonic_ns;
+    }
+    return kReadFrame;
+}
+```
+
+### 私有辅助函数
+
+#### `recover_clock_baseline()`：重建时间映射
+
+``` c++
+bool SocketCanPort::recover_clock_baseline()
+{
+    // open() 重置会话状态；内部恢复须保留已交付时间和已观测到的累计丢包数。
+    const std::string interface_name = interface_name_;
+    const auto last_published_ns = last_published_ns_;
+    const auto socket_rx_dropped = socket_rx_dropped_;
+    for (int attempt = 0; attempt < kMaxClockRecoveryAttempts; ++attempt) {
+        // 关闭旧 socket 同时丢弃跨校时积压，禁止用新基准换算旧队列。
+        if (open(interface_name)) {
+            last_published_ns_ = last_published_ns;
+            socket_rx_dropped_ = socket_rx_dropped;
+            last_read_issue_ = ReadIssue::ClockBaselineRecovered;
+            return true;
+        }
+    }
+    last_published_ns_ = last_published_ns;
+    socket_rx_dropped_ = socket_rx_dropped;
+    last_read_issue_   = ReadIssue::ClockRecoveryFailed;
+    return false;
+}
+```
+
+## `xsens_reader()`：读取控制器
+
+### 前置知识
+
+
+
+### 接口函数
+
+#### `start()`：启动
+
+清理上一次运行留下的数据和诊断状态并**根据配置决定是否需要代码配置 CAN 接口：**
+
+``` c++
+bool XsensMtiCanReader::start(const robot_base::ThreadRuntimeOptions& thread_options)
+{
+    // 判断是否允许启动
+    if (running_.load()) {
+        return true;
+    }
+
+    if (worker_thread_.joinable()) {
+        set_last_error("start rejected: call stop() to reclaim the previous reader thread");
+        return false;
+    }
+
+    // 清理上一次运行留下的数据和诊断状态
+	/*...*/
+
+    // 根据配置决定是否需要代码配置 CAN 接口
+    if (config_.configure_bitrate &&
+        !configure_socket_can_interface(config_.interface_name,
+                                        *config_.configure_bitrate,
+                                        &config_error)) {
+        set_last_error("CAN configuration failed: " + config_error);
+        std::cerr << "[ERROR] " << last_error() << std::endl;
+        return false;
+    }
+```
+
+调用 `can_port_.open()`，**创建一个 Socket 并绑定 CAN 接口**：
+
+``` c++
+    // 调用 can_port_.open()，创建一个 Socket 并绑定 CAN 接口
+    if (!can_port_.open(config_.interface_name)) {
+        std::string error = "SocketCAN open/configuration failed: " + config_.interface_name;
+        if (can_port_.last_read_issue() != ReadIssue::None) {
+            error += std::string(": ") + read_issue_name(can_port_.last_read_issue());
+        }
+        set_last_error(std::move(error));
+        return false;
+    }
+```
+
+**以当前打开的接口统计为基准**，后续的增量代表本次 Reader 运行期间的内核丢弃：
+
+``` c++
+    // 以当前打开的接口统计为基准，后续的增量代表本次 Reader 运行期间的内核丢弃。
+    last_kernel_rx_drop_check_time_ = std::chrono::steady_clock::now();
+    std::uint64_t base_count = 0;
+    if (read_kernel_rx_dropped(config_.interface_name, base_count)) {
+        kernel_rx_dropped_baseline_ = base_count;
+    } else {
+        std::cerr << "[HARDWARE WARNING] Cannot read rx_dropped for "
+                  << config_.interface_name
+                  << "; kernel RX drop accounting unavailable" << std::endl;
+    }
+```
+
+然后**配置 IMU 运行线程：**
+
+``` c++
+    running_.store(true);
+    std::string thread_error;
+    if (!robot_base::start_configured_thread(
+            worker_thread_,
+        	"imu_can_rx", thread_options,
+            [this] { worker_entry(); }, thread_error)) {
+        set_last_error("Xsens MTi CAN reader thread setup failed: " + thread_error);
+        running_.store(false);
+        can_port_.close();
+        std::cerr << "[ERROR] Xsens MTi CAN reader thread setup failed: "
+                  << thread_error << std::endl;
+        return false;
+    }
+    std::cout << "[INFO] Xsens MTi CAN reader thread started." << std::endl;
+    return true;
+}
+```
+
+
+
+### 辅助函数
+
+#### `read_kernel_rx_dropped()`：读取指定接口的内核丢弃数
+
+``` c++
+// 读取接口累计 RX 丢弃数；本 socket 接收队列溢出由 SO_RXQ_OVFL 单独统计。
+bool read_kernel_rx_dropped(const std::string& interface_name,
+                               std::uint64_t& dropped)
+{
+    std::ifstream statistics("/sys/class/net/" + interface_name +
+                             "/statistics/rx_dropped");
+    return static_cast<bool>(statistics >> dropped);
+}
+```
+
+#### `update_kernel_rx_dropped()`：更新内核 RX 丢帧数
+
+``` c++
+// 更新内核 RX 丢帧数
+void XsensMtiCanReader::update_kernel_rx_dropped()
+{
+    // 每 1s 更新一次
+    const auto now = std::chrono::steady_clock::now();
+    if (now - last_kernel_rx_drop_check_time_ < std::chrono::seconds(1)) {
+        return;
+    }
+    last_kernel_rx_drop_check_time_ = now;
+
+    // 读取本次内核 dropped 累计值
+    std::uint64_t total = 0;
+    if (!read_kernel_rx_dropped(config_.interface_name, total)) {
+        return;
+    }
+
+    // start()时读取失败，以首次成功读取时为基准
+    if (!kernel_rx_dropped_baseline_) {
+        kernel_rx_dropped_baseline_ = total;
+        return;
+    }
+
+    // 有新 drop 的帧，更新统计并发布
+    const std::uint64_t dropped =
+        total >= *kernel_rx_dropped_baseline_ ? total - *kernel_rx_dropped_baseline_ : 0;
+    if (dropped != kernel_rx_dropped_) {
+        kernel_rx_dropped_ = dropped;
+        publish_statistics();
+    }
+}
+```
+
+
+
+
+
+## `can_parser`：协议数据解析
+
+### 本质状态机
+
+两种 `fresh` 标志组合起来，构成了四种状态。
+
+<img src="assets/can_parser.png" alt="can_parser" style="zoom:50%;" />
+
+当前状态机只有一个核心发布条件：
+
+``` c++
+quaternion_fresh_ && rate_of_turn_fresh_
+```
+
+它没有记录两个字段分别属于哪个采样周期。因此，当前实现更准确的名称是：**基于最新值的快照组装（Latest-value Snapshot Assembly），而不是同步采样组装（Synchronized Sample Assembly）。**
+
+### 生命管理
+
+> 我的设计原则是：**尽可能通过所有权约束消除并发问题，而不是通过增加同步机制解决原本不存在的并发需求。**
 
 # A100陀螺仪
 
