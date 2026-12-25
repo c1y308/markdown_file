@@ -1,0 +1,31 @@
+{
+  "ok": false,
+  "out_path": "E:\\MarkdownFile\\output\\a61e4989-937b-481f-8166-3d2ed631b91e\\stage2\\formatted.html",
+  "doc_type": "other",
+  "genre": "general",
+  "tables": 1,
+  "placeholders": 0,
+  "problems": [
+    "[DT-01] style 中 color 使用了裸色值 \"#FF0000\"，请替换为 var(--color-*)",
+    "[DT-01] style 中 color 使用了裸色值 \"#C00000\"，请替换为 var(--color-*)",
+    "[DT-01] style 中 color 使用了裸色值 \"#FF0000\"，请替换为 var(--color-*)",
+    "[DT-01] style 中 color 使用了裸色值 \"#C00000\"，请替换为 var(--color-*)",
+    "[DT-01] style 中 color 使用了裸色值 \"#FF0000\"，请替换为 var(--color-*)",
+    "[DT-01] style 中 color 使用了裸色值 \"#C00000\"，请替换为 var(--color-*)",
+    "[DT-01] style 中 color 使用了裸色值 \"#EE0000\"，请替换为 var(--color-*)",
+    "[DT-01] style 中 color 使用了裸色值 \"#EE0000\"，请替换为 var(--color-*)",
+    "[DT-01] style 中 color 使用了裸色值 \"#EE0000\"，请替换为 var(--color-*)",
+    "[DT-01] style 中 color 使用了裸色值 \"#C00000\"，请替换为 var(--color-*)",
+    "[DT-01] style 中 color 使用了裸色值 \"#EE0000\"，请替换为 var(--color-*)",
+    "[DT-01] style 中 color 使用了裸色值 \"#C00000\"，请替换为 var(--color-*)",
+    "[DT-01] style 中 color 使用了裸色值 \"#C00000\"，请替换为 var(--color-*)",
+    "[DT-01] style 中 color 使用了裸色值 \"#C00000\"，请替换为 var(--color-*)",
+    "[DT-01] style 中 color 使用了裸色值 \"#EE0000\"，请替换为 var(--color-*)",
+    "[DT-01] style 中 color 使用了裸色值 \"#C00000\"，请替换为 var(--color-*)",
+    "[DT-01] style 中 color 使用了裸色值 \"#C00000\"，请替换为 var(--color-*)",
+    "[DT-01] style 中 color 使用了裸色值 \"#000000\"，请替换为 var(--color-*)",
+    "[DT-01] style 中 color 使用了裸色值 \"#C00000\"，请替换为 var(--color-*)",
+    "[DT-01] style 中 color 使用了裸色值 \"#C00000\"，请替换为 var(--color-*)"
+  ],
+  "warnings": []
+}

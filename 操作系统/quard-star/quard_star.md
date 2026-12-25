@@ -1256,7 +1256,7 @@ mtvec = &trap_handler
 - **Direct（MODE=0）**：异常和中断都进入 BASE。
 - **Vectored（MODE=1）**：同步异常进入 BASE，中断进入 `BASE + 4 × 原因编号`。
 
-BASE 需满足对齐要求。上面示例假定标签至少 4 字节对齐，因此写入后的 MODE=0。这里的标签应指向能保存上下文的汇编入口，不能把普通 C 函数地址直接当作完整 Trap 入口。
+BASE 需满足对齐要求。上面示例假定标签至少 4 字节对齐，因此写入后的 MODE = 0。这里的标签应指向能保存上下文的汇编入口，不能把普通 C 函数地址直接当作完整 Trap 入口。
 
 TimerOS 用 `stvec` 设置 S 模式入口；用户态入口为跳板页上的 `__alltraps`，并非由 `mtvec` 直接跳到 C 函数 `trap_handler()`。
 
@@ -1712,7 +1712,7 @@ a2        ≈   x2
 ...
 ```
 
-### `t0 ~ t6`：临时寄存器（caller-saved）
+### `t0 ~ t6(x18 ~ x24)`：临时寄存器（caller-saved）
 
 > temporary registers
 
@@ -1731,9 +1731,7 @@ t0 → 临时保存 UART 地址
 t1 → 临时保存字符
 ```
 
-它们的特点是：
-
-> 函数调用之后不能假定其原值仍然存在。
+它们的特点是：**函数调用之后不能假定其原值仍然存在。**
 
 即属于 `caller-saved` 寄存器：**调用者若还需要调用前的值，就要自己在调用前保存、调用后恢复**，不需要保留的值无需保存。
 
@@ -1744,8 +1742,6 @@ t1 → 临时保存字符
 如果被调用函数需要修改这些寄存器，就必须保证正常返回时恢复为进入函数时的值，因此称为 **callee-saved（被调用者保存）**。不修改时无需额外压栈；`s0(x8)` 还可以用作帧指针 `fp`，是否建立帧指针由编译选项和函数实现决定。
 
 ## 一个典型函数调用
-
-例如：
 
 ```c
 int add_num(int x, int y)
@@ -3081,7 +3077,7 @@ static void quard_star_memory_create(MachineState *machine)
 
 #### `riscv_setup_rom_reset_vec()`：配置复位向量
 
-![reset-vec](quard-star/reset-vec.png)
+![reset-vec](./assets/reset-vec.png)
 
 以下两个完整函数节选自 `qemu-11.1.1/hw/riscv/boot.c`，同文件宏 `CODE_WORDS=6`、`DATA_WORDS=4` 及头文件依赖省略。
 
@@ -3238,7 +3234,7 @@ FW_IMAGE="$SHELL_FOLDER/output/fw/fw.bin"
 
 搬运顺序见下方完整汇编。但实际终点寄存器为 `0x80800000`，此处以指令为准。内核 DTB 的解析上限另为 64 KiB，不能把搬运窗口当作解析器容量。
 
-<img src="quard-star/移植opensbi.png" alt="移植opensbi" style="zoom:80%;" />
+<img src="./assets/固件分配图.png" alt="固件分配图" style="zoom:80%;" />
 
 ``` assembly
 	.macro loop,cunt
@@ -3495,7 +3491,7 @@ mret        # 异常反馈指令
 
 `fw_base.S` 是 `fw_jump`、`fw_dynamic` 和 `fw_payload` 共享的汇编启动基础。
 
-![openSBI入口函数](assets/openSBI入口函数.png)
+![openSBI入口函数](./assets/openSBI入口函数.png)
 
 整个启动过程体现了多核系统的基本设计原则：**Global Initialization（全局初始化）只执行一次，Per-hart Initialization（每核初始化）由各 Hart 独立执行。**读懂这个文件的前提是要理解 OpenSBI 的几个设计：
 
@@ -3555,7 +3551,7 @@ bnez     a6, _wait_relocate_copy_done
 
 `amoadd.w` 是原子的读—修改—写操作（Atomic Read-Modify-Write）。
 
-<img src="assets/选取引导核.png" alt="选取引导核" style="zoom: 67%;" />
+<img src="./assets/选取引导核.png" alt="选取引导核" style="zoom: 67%;" />
 
 只有第一个执行成功的 Hart 能读到旧值 0，从而成为 Boot Hart。其他 Hart 通过检查共享状态 `_boot_status` 等待初始化完成。
 
@@ -3563,7 +3559,7 @@ bnez     a6, _wait_relocate_copy_done
 
 > OpenSBI 被上级 Loader 加载的真实地址和编译时指定的 VMA 可能不一致，而此时还属于启动阶段（没有Linux的程序 Loader），因此需要自行进行重定位检测
 
-<img src="assets/固件重定位.png" alt="固件重定位" style="zoom: 80%;" />
+<img src="./assets/固件重定位.png" alt="固件重定位" style="zoom: 80%;" />
 
 | 对比         | 非 PIC（`FW_PIC=n`） | PIC（`FW_PIC=y`）        |
 | ------------ | -------------------- | ------------------------ |
@@ -3626,7 +3622,7 @@ OpenSBI 需要在多核环境下维护每个 Hart 独立的运行状态，因此
 
 当前学习版本中，各 Hart 的栈和 Scratch 连续分配在固件末尾之后。
 
-<img src="assets/scratch_space内存分布.png" alt="scratch_space内存分布" style="zoom:80%;" />
+<img src="./assets/scratch_space内存分布.png" alt="scratch_space内存分布" style="zoom:80%;" />
 
 **每个 Hart 通过自己的 `mscratch` CSR 快速定位 Scratch Space**。需要区分：
 
@@ -3671,7 +3667,7 @@ fw_fdt_bin:
 
 全局初始化完成后，参与启动的各 Hart 进入 `_start_warm`，建立自己的运行环境。
 
-<img src="assets/每核通用初始化.png" alt="每核通用初始化" style="zoom: 50%;" />
+<img src="./assets/每核通用初始化.png" alt="每核通用初始化" style="zoom: 50%;" />
 
 核心代码可以简化为：
 
@@ -3783,7 +3779,7 @@ call sbi_init
 
 #### **整体初始化流程**
 
-![sbi_init](assets/sbi_init.png)
+![sbi_init](./assets/sbi_init.png)
 
 这里最重要的区别是：
 
@@ -4123,7 +4119,7 @@ CPU 根据 `mepc` 和 `mstatus.MPP` 完成控制流和特权级切换。
 
 通用链路可由 U-Boot 加载内核、准备参数并跳转。本项目当前跳过此阶段，直接进入 TimerOS。
 
-## 第五阶段：OS启动
+## 第五阶段：OS 启动
 
 TimerOS 的 `os/src/entry.S` 保留 `a0/a1`，建立启动栈后调用 `os_main(reg_t hart, reg_t dtb)`。内核先解析板级资源，再建立页表、trap 和设备，挂载 easy-fs 并加载 initproc。
 
@@ -4229,7 +4225,7 @@ hw_arch += {'riscv': riscv_ss}
 
 
 
-![板载资源](quard-star/板载资源.png)
+![板载资源](./assets/板载资源.png)
 
 `quard_star.h`中的`QuardStarState`保存 CPU hart 数组、Flash 和 PLIC 设备；其结构体定义见下文。
 
@@ -4304,13 +4300,15 @@ struct MachineClass {
 
 ### `quard_star.c`
 
-#### 内存映射表
+#### 内存分布
 
 > **S(static)RAM** 在供电期间不需要时常刷新（CPU中的cache，内存）。
 >
 > **D(dynamic)RAM** 在供电期间需要时常刷新（内存）。
 >
 > 真实 Mask ROM 在制造时固定内容；QEMU 这里用 ROM MemoryRegion 加入复位代码，是软件模拟。
+
+<img src="./assets/内存分布图.png" alt="内存分布图" style="zoom:50%;" />
 
 **`MemMapEntry`** 是 QEMU 定义的结构体：
 
@@ -4620,7 +4618,7 @@ static void quard_star_aclint_create(MachineState *machine)
 
 
 
-<img src="quard-star/测试固件内存布局.png" alt="测试固件内存布局" style="zoom:50%;" />
+<img src="./assets/测试固件内存布局.png" alt="测试固件内存布局" style="zoom:50%;" />
 
 `test/uart/start.S` 设置 hart0 的栈顶为 `0x80100000`，调用 `uart_main()`；其他 hart 在 WFI 循环等待。下方为该入口完整源码：
 
@@ -4741,13 +4739,13 @@ OpenSBI 为 OS 提供更底层的系统接口（不同的 SBI 函数）其**通�
 
 > `ecall` 是 **RISC-V 指令（instruction）**，不是“调用 SBI 的专用命令”。`ecall` 的含义是“向当前执行环境的上层环境发起调用”，当 Linux 在 S-mode 下执行它时，会产生一次 **Environment Call from S-mode** 的 Exception，随后进入更高特权级处理；也就是 M-mode 下的 OpenSBI。
 
-![opensbi的作用](quard-star/opensbi的作用.png)
+![opensbi的作用](./assets/opensbi的作用.png)
 
 ---
 
 SBI 可出现在普通监管者环境，也可由 hypervisor 为虚拟机提供。图中虚拟化场景用于解释分层，不表示本项目启用了 H 扩展或运行虚拟机。
 
-![SBI架构](quard-star/SBI架构.png)
+![SBI架构](./assets/SBI架构.png)
 
 `Guest Applications`是运行在虚拟化U模式下的应用程序；`Guest Kernel`是操作系统的一部分：提供基本的系统服务、处理系统调用等，例如进程管理、内存管理、设备驱动。
 
@@ -5828,18 +5826,18 @@ static u64 quard_star_tlbr_flush_limit(void)
 
   ``` json
   // label 		是标号，用于在设备树中其他位置方便地引用该节点，可选；通过 &label 来引用该节点
-  // unitaddress 	是单元地址，用于标识设备的实例，也是可选的.
+  
   // nodename 是节点名；同一父节点下完整的 node-name@unit-address 必须唯一；
+  
+  // unitaddress 	是单元地址，用于标识设备的实例，也是可选的.
   (label) : nodename@(unitaddress){
       
   }
   ```
 
-- **属性**：描述节点的特性，是 `property = "value" or <0x0 0xb0000000>;` 格式，尤其注意：`<...>` 并不是 C 语言的数组语法，而是 DTS 的 cell 列表语法。 每一个普通 cell 为 32 位，OpenSBI 将其按高 32 位和低 32 位组合，得到：
+- **属性**：描述节点的特性，是 `property = "value" or <0x0 0xb0000000>;` 格式，尤其注意：`<...>` 并不是 C 语言的数组语法，而是 DTS 的 cell 列表语法。 **每一个普通 cell 为 32 位**，OpenSBI 将其按高 32 位和低 32 位组合，得到：
 
   $ \begin{aligned} A &= (\text{high}\ll32)\ |\ \text{low} =\texttt{0x00000000B0000000} \end{aligned} $
-
-  - `model`：用来准确地定义这个硬件是什么。与`compatible`属性类似，但`compatible`属性表示兼容哪些驱动，`model`属性则**明确设备的具体型号**。
 
   - `reg`：描述设备**在父总线地址空间**内的**起始地址和占据大小**。如果**父节点**规定：
 
@@ -5847,7 +5845,7 @@ static u64 quard_star_tlbr_flush_limit(void)
     #address-cells = <2>;
     #size-cells = <2>;
     ```
-
+  
     在子总线中定义：
 
     ``` json
@@ -5855,17 +5853,17 @@ static u64 quard_star_tlbr_flush_limit(void)
         reg = <0x0 0x10000000 0x0 0x100>;
     };
     ```
-
+  
     则 `reg` 的四个 cell 分别表示：**<地址高32位 地址低32位 大小高32位 大小低32位>**，即：起始地址：0x10000000，区域大小：0x100（256 字节）。
 
     ```json
     base = <0x0 0x10002000>;
     order = <8>;
     ```
-
+  
     属于 OpenSBI Domain 自己定义的 binding 规则，不是所有设备树节点都可以使用的通用属性。
 
-  - `status`：设备状态，如 `"okay"`（启用）、`"disabled"`（禁用）。
+  - `model`：用来准确地定义这个硬件是什么。与`compatible`属性类似，但`compatible`属性表示兼容哪些驱动，`model`属性则**明确设备的具体型号**。
 
   - `compatible`：**最重要的属性！** **用于让软件识别节点应该由哪一种解析逻辑处理。**软件不是仅凭节点叫 `trusted-domain`、`tmem` 还是 `opensbi-domains` 决定如何解析，而是结合对应的 `compatible` 属性。
 
@@ -5881,312 +5879,10 @@ static u64 quard_star_tlbr_flush_limit(void)
     // 表示这是一个具体的 OpenSBI Domain 实例
     compatible = "opensbi,domain,instance";
     ```
-
+  
   - `interrupts`：由 interrupt-parent 的 `#interrupt-cells` 和 binding 解释的中断描述，不一定只是单个数字。本板 PLIC 子设备使用一个 cell 的源编号。
 
-#### 编写`quard_star_sbi.dts`
-
-```dts
-/dts-v1/;
-
-/ {
-	#address-cells = <0x2>;
-	#size-cells = <0x2>;
-	compatible = "riscv-quard-star";
-	model = "riscv-quard-star,qemu";
-
-	chosen {
-		stdout-path = "/soc/uart0@10000000";
-
-		opensbi-domains {  /* 定义opensbi-domains描述节点 */
-		    compatible = "opensbi,domain,config"; /* 节点名称 */
-
-            tmem: tmem {   /* 定义内存节点 */
-                compatible = "opensbi,domain,memregion";  /* 节点名称 */
-                base = <0x0 0xb0000000>; /* 起始地址注意64位地址哦 */
-                order = <28>; /* 内存大小即size=2^28 */
-            };
-
-            tuart: tuart {  /* 定义mmio节点 */
-                compatible = "opensbi,domain,memregion";  /* 节点名称 */
-                base = <0x0 0x10002000>; /* 起始地址 */
-                order = <8>; /* size=2^8 */
-                mmio;  /* mmio属性 */
-                devices = <&uart2>; /* 关联到设备节点上 */
-            };
-
-		    allmem: allmem { /* 定义内存节点，这个节点保护所有地址 */
-		        compatible = "opensbi,domain,memregion";
-		        base = <0x0 0x0>;
-		        order = <64>;
-		    };
-
-            tdomain: trusted-domain { /* 定义domian节点 */
-                compatible = "opensbi,domain,instance";  /* 节点名称 */
-                possible-harts = <&cpu7>; /* dumian中允许使用的cpu core */
-                regions = <&tmem 0x7>, <&tuart 0x7>, <&allmem 0x7>;/* 各个内存/mmio区域的权限，3bit读写运行权限 0x7拥有全部权限 */
-                boot-hart = <&cpu7>; /* domian中用于boot的core */
-                next-arg1 = <0x0 0x00000000>; /* 下级程序的参数 */
-		        next-addr = <0x0 0xb0000000>; /* 下级程序的起始地址 */
-		        next-mode = <0x0>; /* 下级程序的允许模式 0为U模式，1为S模式 */
-                system-reset-allowed; /* 允许复位 */
-            };
-
-		    udomain: untrusted-domain {
-		        compatible = "opensbi,domain,instance";
-		        possible-harts = <&cpu0 &cpu1 &cpu2 &cpu3 &cpu4 &cpu5 &cpu6>;
-		        regions = <&tmem 0x0>, <&tuart 0x0>, <&allmem 0x7>;
-				boot-hart = <&cpu0>;
-    			next-arg1 = <0x0 0x82000000>; /* 这两个地址之所以改为这个原因是因为默认的riscv64_smode_defconfig配置uboot使用了这两个地址，我们先使用默认配置跑起来uboot，后续会重新规划内存分配 */
-    			next-addr = <0x0 0x80200000>; 
-		        next-mode = <0x1>;
-		        system-reset-allowed;
-		    };
-		};
-	};
-
-	memory@80000000 {
-		device_type = "memory";
-		reg = <0x0 0x80000000 0x0 0x40000000>;
-	};
-
-	cpus {
-		#address-cells = <0x1>;
-		#size-cells = <0x0>;
-		timebase-frequency = <0x989680>;
-
-		cpu0: cpu@0 {
-			phandle = <0xf>;
-			device_type = "cpu";
-			reg = <0x0>;
-			status = "okay";
-			compatible = "riscv";
-			opensbi-domain = <&udomain>;
-			riscv,isa = "rv64imafdcsu";
-			mmu-type = "riscv,sv48";
-
-			interrupt-controller {
-				#interrupt-cells = <0x1>;
-				interrupt-controller;
-				compatible = "riscv,cpu-intc";
-				phandle = <0x10>;
-			};
-		};
-
-		cpu1: cpu@1 {
-			phandle = <0xd>;
-			device_type = "cpu";
-			reg = <0x1>;
-			status = "okay";
-			compatible = "riscv";
-			opensbi-domain = <&udomain>;
-			riscv,isa = "rv64imafdcsu";
-			mmu-type = "riscv,sv48";
-
-			interrupt-controller {
-				#interrupt-cells = <0x1>;
-				interrupt-controller;
-				compatible = "riscv,cpu-intc";
-				phandle = <0xe>;
-			};
-		};
-
-		cpu2: cpu@2 {
-			phandle = <0xb>;
-			device_type = "cpu";
-			reg = <0x2>;
-			status = "okay";
-			compatible = "riscv";
-			opensbi-domain = <&udomain>;
-			riscv,isa = "rv64imafdcsu";
-			mmu-type = "riscv,sv48";
-
-			interrupt-controller {
-				#interrupt-cells = <0x1>;
-				interrupt-controller;
-				compatible = "riscv,cpu-intc";
-				phandle = <0xc>;
-			};
-		};
-
-		cpu3: cpu@3 {
-			phandle = <0x9>;
-			device_type = "cpu";
-			reg = <0x3>;
-			status = "okay";
-			compatible = "riscv";
-			opensbi-domain = <&udomain>;
-			riscv,isa = "rv64imafdcsu";
-			mmu-type = "riscv,sv48";
-
-			interrupt-controller {
-				#interrupt-cells = <0x1>;
-				interrupt-controller;
-				compatible = "riscv,cpu-intc";
-				phandle = <0xa>;
-			};
-		};
-
-		cpu4: cpu@4 {
-			phandle = <0x7>;
-			device_type = "cpu";
-			reg = <0x4>;
-			status = "okay";
-			compatible = "riscv";
-			opensbi-domain = <&udomain>;
-			riscv,isa = "rv64imafdcsu";
-			mmu-type = "riscv,sv48";
-
-			interrupt-controller {
-				#interrupt-cells = <0x1>;
-				interrupt-controller;
-				compatible = "riscv,cpu-intc";
-				phandle = <0x8>;
-			};
-		};
-
-		cpu5: cpu@5 {
-			phandle = <0x5>;
-			device_type = "cpu";
-			reg = <0x5>;
-			status = "okay";
-			compatible = "riscv";
-			opensbi-domain = <&udomain>;
-			riscv,isa = "rv64imafdcsu";
-			mmu-type = "riscv,sv48";
-
-			interrupt-controller {
-				#interrupt-cells = <0x1>;
-				interrupt-controller;
-				compatible = "riscv,cpu-intc";
-				phandle = <0x6>;
-			};
-		};
-
-		cpu6: cpu@6 {
-			phandle = <0x3>;
-			device_type = "cpu";
-			reg = <0x6>;
-			status = "okay";
-			compatible = "riscv";
-			opensbi-domain = <&udomain>;
-			riscv,isa = "rv64imafdcsu";
-			mmu-type = "riscv,sv48";
-
-			interrupt-controller {
-				#interrupt-cells = <0x1>;
-				interrupt-controller;
-				compatible = "riscv,cpu-intc";
-				phandle = <0x4>;
-			};
-		};
-
-		cpu7: cpu@7 {
-			phandle = <0x1>;
-			device_type = "cpu";
-			reg = <0x7>;
-			status = "okay";
-			compatible = "riscv";
-			opensbi-domain = <&tdomain>;
-			riscv,isa = "rv64imafdcsu";
-			mmu-type = "riscv,sv48";
-
-			interrupt-controller {
-				#interrupt-cells = <0x1>;
-				interrupt-controller;
-				compatible = "riscv,cpu-intc";
-				phandle = <0x2>;
-			};
-		};
-
-		cpu-map {
-
-			cluster0 {
-
-				core0 {
-					cpu = <0xf>;
-				};
-
-				core1 {
-					cpu = <0xd>;
-				};
-
-				core2 {
-					cpu = <0xb>;
-				};
-
-				core3 {
-					cpu = <0x9>;
-				};
-
-				core4 {
-					cpu = <0x7>;
-				};
-
-				core5 {
-					cpu = <0x5>;
-				};
-
-				core6 {
-					cpu = <0x3>;
-				};
-
-				core7 {
-					cpu = <0x1>;
-				};
-			};
-		};
-	};
-
-	soc {
-		#address-cells = <0x2>;
-		#size-cells = <0x2>;
-		compatible = "simple-bus";
-		ranges;
-
-		uart0: uart0@10000000 {
-			interrupts = <0xa>;
-			interrupt-parent = <0x11>;
-			clock-frequency = <0x384000>;
-			reg = <0x0 0x10000000 0x0 0x1000>;
-			compatible = "ns16550a";
-		};
-
-		uart1: uart1@10001000 {
-			interrupts = <0xb>;
-			interrupt-parent = <0x11>;
-			clock-frequency = <0x384000>;
-			reg = <0x0 0x10001000 0x0 0x1000>;
-			compatible = "ns16550a";
-		};
-
-        uart2: uart2@10002000 {
-			interrupts = <0xc>;
-			interrupt-parent = <0x11>;
-			clock-frequency = <0x384000>;
-			reg = <0x0 0x10002000 0x0 0x1000>;
-			compatible = "ns16550a";
-		};
-
-		plic@c000000 {
-			phandle = <0x11>;
-			riscv,ndev = <126>;
-			reg = <0x0 0xc000000 0x0 0x210000>;
-			interrupts-extended = <0x10 0xb 0x10 0x9 0xe 0xb 0xe 0x9 0xc 0xb 0xc 0x9 0xa 0xb 0xa 0x9 0x8 0xb 0x8 0x9 0x6 0xb 0x6 0x9 0x4 0xb 0x4 0x9 0x2 0xb 0x2 0x9>;
-			interrupt-controller;
-			compatible = "riscv,plic0";
-			#interrupt-cells = <0x1>;
-			#address-cells = <0x0>;
-		};
-
-		clint@2000000 {
-			interrupts-extended = <0x10 0x3 0x10 0x7 0xe 0x3 0xe 0x7 0xc 0x3 0xc 0x7 0xa 0x3 0xa 0x7 0x8 0x3 0x8 0x7 0x6 0x3 0x6 0x7 0x4 0x3 0x4 0x7 0x2 0x3 0x2 0x7>;
-			reg = <0x0 0x2000000 0x0 0x10000>;
-			compatible = "riscv,clint0";
-		};
-	};
-};
-```
+  - `status`：设备状态，如 `"okay"`（启用）、`"disabled"`（禁用）。
 
 
 ## 修改`build.sh`
@@ -6331,7 +6027,7 @@ dd of=fw.bin bs=1k conv=notrunc seek=8K if=$SHELL_FOLDER/output/os/os.bin
 
 Domain 的下一阶段入口、参数和权限由 SBI DTB 定义，OpenSBI 解析后把它们用于当前 hart 的启动。域是否实际运行还取决于 hart 是否由 QEMU 创建、是否分配给该域以及启动条件。普通脚本 `-smp 1` 只有 hart0，不会同时运行 hart7 的 trusted 程序。
 
-![添加domain](quard-star/添加domain.png)
+![添加domain](./assets/添加domain.png)
 
 ## Domain机制
 
@@ -6347,7 +6043,7 @@ Domain 描述一组 hart 及其可访问的 RAM/MMIO 区域，OpenSBI 再借助�
 
 使用**设备树**来基于 OpenSBI 划分 Domain。**默认情况**下所有 Hart 都划分给 Root Domain。本板在 `domains_init` 回调里调用 `fdt_domains_populate()`，随后完成 domain finalize；不是单纯把 DTB 放在内存中就会生效。
 
-```dts
+```c
 	chosen {
 		stdout-path = "/soc/uart0@10000000";
 
@@ -6624,7 +6320,7 @@ _no_wait:
 
 > **本章校对记录（本轮）**：用 PMP/实际 Domain 配置替换不适用的 Smmtt 解释，列出 allmem 权限和 hart7 限制。依据：`dts/quard_star_sbi.dts、trusted_domain、lib/utils/fdt/fdt_domain.c、lib/sbi/sbi_domain.c`。验证：DTS 实际编译与单 hart 启动通过；未执行多 hart trusted 域隔离验收。
 
-# 调用 SBI 接口实现控制台输出（创建 OS）
+# 调用 SBI 接口实现控制台输出
 
 在`untrusted-domain`中运行自己写的操作系统。
 
@@ -6646,13 +6342,13 @@ struct sbiret{
 }
 ```
 
-<img src="quard-star/SBI返回类.png" alt="SBI返回类" style="zoom:50%;" />
+<img src="./assets/SBI返回类.png" alt="SBI返回类" style="zoom:50%;" />
 
 ---
 
 通过`FID`与`EID`共同决定调用什么函数；其中基本拓展函数如下：（EID都为`0x10`）
 
-<img src="quard-star/V1.0SBI函数.png" alt="V1.0SBI函数" style="zoom: 50%;" />
+<img src="./assets/V1.0SBI函数.png" alt="V1.0SBI函数" style="zoom: 50%;" />
 
 传统的SBI扩展 v0.1与SBI v0.2规范相比，略有不同，其中：
 
@@ -6662,18 +6358,7 @@ struct sbiret{
 - `a0`寄存器返回的值不同于上表，是特定于SBI传统扩展的。
 - SBI实现在监管者（操作系统）访问内存时发生的页面和访问故障会被重定向回监管者（操作系统），并且`sepc`寄存器指向故障的`ECALL`指令。
 
-<img src="quard-star/传统SBI指令.png" alt="传统SBI指令" style="zoom:50%;" />
-
-## 修改`ut_domain`的起始地址
-
-修改`untrusted_domain`的下级程序起始地址，`0x80200000`作为OS的起始地址；`next-arg1` 必须是 Loader 已搬运的内核 DTB 地址 `0x82000000`，因为当前内核会验证并解析它，不能任意填值。
-
-``` c
-next-arg1 = <0x0 0x82000000>;
-next-addr = <0x0 0x80200000>;
-```
-
-## 编写 OS
+<img src="./assets/传统SBI指令.png" alt="传统SBI指令" style="zoom:50%;" />
 
 以下统一到现存 `quard-star/os/`。早期仅打印字符串的程序已经演变为完整启动流程，当前函数与构建规则以对应源码为准。
 
@@ -6682,28 +6367,28 @@ Makefile  os.ld
 src/entry.S  src/main.c  src/sbi.c
 include/timeros/sbi.h
 ```
-### 编写`entry.s`（入口函数，初始化栈）
+## `entry.s`：入口函数，初始化栈和栈指针
 
-**定义栈并初始化`sp`寄存器**！
+**定义栈并初始化`sp`寄存器**！然后`call os_main`去执行`void os_main(reg_t hart, reg_t dtb)`函数。
 
 ```asm
-     .section .text.entry
-     .globl _start
+
+    .section .text.entry   # 将后续代码放入 .text.entry 段。
+    .globl _start
 _start:
-    la sp, boot_stack_top
+    la sp, boot_stack_top   # 将栈指针 sp 设置为 boot_stack_top 的地址。
     call os_main
 
     .section .bss.stack
     .globl boot_stack_lower_bound
-boot_stack_lower_bound:
+boot_stack_lower_bound:     # 栈底
     .space 4096 * 16
     .globl boot_stack_top
-boot_stack_top:
+boot_stack_top:             # 栈顶
 ```
-入口不负责显式清 BSS，也未主动保存 a0/a1；`la sp` 和 `call os_main` 保留了这两个参数。当前零初始化依赖 Flash 零填充与 Loader 的固定拷贝窗口，见可执行文件章节；不能笼统写成入口已清 BSS。
+入口不负责显式清 BSS，也未主动保存 `a0/a1`；`la sp` 和 `call os_main` 保留了这两个参数。当前零初始化依赖 Flash 零填充与 Loader 的固定拷贝窗口，见可执行文件章节；不能笼统写成入口已清 BSS。
 
-### 编写`.c/.h`程序
-#### 编写`sbi.h`（定义调用号）
+## `sbi.h`：定义调用号
 
 ```c
 #ifndef TOS_SBI_H__
@@ -6744,11 +6429,9 @@ void sbi_console_putchar(int ch);
 int  sbi_console_getchar(void);
 
 
-
-
 #endif
 ```
-#### 编写`sbi.c`（定义系统调用 API）
+## `sbi.c`：定义系统调用 API
 
 本质是通过 S 模式 `ecall` 转发给 OpenSBI。console put/get 使用 legacy EID 1/2，其中 getchar 的返回字节或 -1 在 a0，因此封装取 `ret.error`；这不是现代 SBI error 语义。定时器使用现代 TIME 扩展。
 
@@ -6819,7 +6502,7 @@ void sbi_set_timer(uint64_t stime_value)
 		  0, 0, 0, 0, 0);
 }
 ```
-#### 编写`main.c`（系统调用测试程序）
+## `main.c`：主程序
 
 ```c
 void os_main(reg_t hart, reg_t dtb)
@@ -6866,7 +6549,8 @@ void os_main(reg_t hart, reg_t dtb)
 
 }
 ```
-### 编写`os.ld`链接脚本
+## `os.ld` 链接脚本
+
 ```ld
 OUTPUT_ARCH(riscv)
 ENTRY(_start)
@@ -6925,7 +6609,7 @@ SECTIONS
 	PROVIDE(kernelend = .);
 }
 ```
-### 编写 makefile 文件
+##  Makefile 文件
 
 以下是 Makefile 的生产构建部分节选，测试等目标省略。`DEVICE_TREE` 默认 1；切换 0 选择静态资源，具体行为见设备树章节。用户程序存入独立 `fs.img`，不再生成 `link_app.S` 嵌入内核。
 ```make
@@ -7044,9 +6728,7 @@ test_easyfs.out: tools/test_easyfs.c src/easyfs.c include/timeros/easyfs.h
 fs-test: test_easyfs.out
 	./test_easyfs.out
 ```
-### 修改`build.sh`
-
-![添加os的内存·布局](quard-star/添加os的内存·布局.png)
+## `build.sh`中写入 OS 固件
 
 ```sh
 # 节选 quard-star/build.sh；完整脚本见“移植 OpenSBI”。
@@ -7092,10 +6774,9 @@ dd of=fw.bin bs=1k conv=notrunc seek=8K if=$SHELL_FOLDER/output/os/os.bin
 # os/Makefile creates or updates output/disk/fs.img without replacing user files.
 ```
 
-
-> **本章校对记录（本轮）**：入口、SBI 封装、链接与构建例子统一到当前 TimerOS。依据：`os/src/entry.S、main.c、sbi.c、os.ld、Makefile、build.sh`。验证：四组合内核链接并进入 shell，核对 a0/a1 和加载窗口。
-
 # 实现系统调用
+
+## 本质是触发一次`ecall`
 
 以应用程序调用`sys_write()`函数为例：传入`fd`, `buf`, `len`等相关信息与系统调用号`__NR_write`，`sys_write()`本质上是`syscall()`系统调用的封装，将系统调用号传入`a7`寄存器，参数传入`a0,a1,a2`寄存器：
 
@@ -7106,33 +6787,395 @@ size_t sys_wirte(size_t fd, const char* buf, size_t len)
 }
 ```
 
-随后执行 `ecall` 产生同步异常；当前跳板入口名为 `__alltraps`：
+随后执行 `ecall` 产生同步异常；当 CPU 执行完一条`ecall`指令准备从 U 模式 Trap 到 S 模式时，硬件会自动完成如下事情：
 
-- `csrrw sp, sscratch, sp` 取得当前线程 TrapFrame 的用户页表虚拟地址，先在 **TrapFrame 物理页**中保存通用寄存器和 CSR；这里尚未使用内核栈。
-- 从 TrapContext 读入内核 satp、内核栈顶和处理函数，切换页表/栈后跳到无参数的 `trap_handler()`。
-- `trap_handler()` 用 `get_current_trap_cx()` 定位保存的现场；用户 ecall 的原因码为 8，先将 sepc 加 4，再调用 `__SYSCALL(cx->a7, cx->a0, cx->a1, cx->a2)`，返回值写回 a0。
+- `sstatus`：`SPP`字段修改为当前 CPU 的特权级（Trap 回来后是什么**优先级**）;
+- `sepc`： 记录被中断/触发异常的指令地址，ecall 保存的是 ecall 自身，软件成功处理后再加 4（Trap 回来**去哪里执行**）；
+- `scause/stval`：分别记录 Trap 的原因以及相关的**附加信息**；
 
-本章用户接口源码为 `os/lib/app.c`，内核分派和地址复制在 `os/src/syscall.c`，进程操作在 `os/src/task.c`。编号借用了部分 Linux 名称，但参数和行为是 TimerOS 自己的 ABI，不能视为 Linux 兼容。
+当前跳板入口为 `__alltraps`：
+
+``` c
+void set_kernel_trap_entry()
+{
+	w_stvec((reg_t)kernel_trap_entry);
+}
+```
+
+## `__alltraps` ：保存用户态上下文陷入内核态
+
+> **执行完 `__alltraps` 后，当前线程仍然是原来的线程 A，只是开始执行线程 A 的内核代码。**
+
+硬件**不会自动保存`TrapContext`**，**不会自动切换页表，不会自动切换栈指针**。这正是 `__alltraps` 存在的原因。它由 CPU 的异常处理机制进入：
+
+``` c
+void set_user_trap_entry()
+{
+    w_stvec((reg_t)TRAMPOLINE);
+}
+```
+
+---
+
+**首先读取`sscratch`寄存器中存储的 `TRAPFRAME`页虚拟地址：**
+
+``` assembly
+# 用户页表和内核页表在同一虚拟地址映射这段跳板代码，切换 satp 后仍能连续取指。
+# 下方偏移对应 context.h 中的 TrapContext，每个槽位占 8 字节。
+.section .text.trampoline
+.globl __alltraps
+.align 3
+
+# 用户态发生异常或中断后，硬件已进入 S 模式，仍使用用户页表和用户栈。
+__alltraps:
+    # 交换后 sp 指向当前线程的 TRAPFRAME（TrapContext），sscratch 暂存用户 sp。
+    csrrw sp, sscratch, sp
+```
+
+这一步特别重要。执行后`sp` 指向的是 `TrapContext`而不是内核栈（ **CPU 还没有切换到内核页表**），`__alltraps` 运行在 trampoline 的映射下。它先把用户寄存器保存在用户虚拟地址空间的`TRAPFRAME`页（用户页表已把`TRAPFRAME`页映射到物理地址），保存完`TrapContext`后，再切换到内核页表和内核栈。
+
+**保存用户通用寄存器：**
+
+``` assembly
+    # 按寄存器编号保存 x1 和 x3～x31（包括 tp）。x0 恒为零，x2（sp） 稍后从 sscratch 取回。
+    sd x1, 1*8(sp)
+    sd x3, 3*8(sp)
+    sd x4, 4*8(sp)
+    sd x5, 5*8(sp)
+    sd x6, 6*8(sp)
+    sd x7, 7*8(sp)
+    sd x8, 8*8(sp)
+    sd x9, 9*8(sp)
+    sd x10,10*8(sp)
+    sd x11, 11*8(sp)
+    sd x12, 12*8(sp)
+    sd x13, 13*8(sp)
+    sd x14, 14*8(sp)
+    sd x15, 15*8(sp)
+    sd x16, 16*8(sp)
+    sd x17, 17*8(sp)
+    sd x18, 18*8(sp)
+    sd x19, 19*8(sp)
+    sd x20, 20*8(sp)
+    sd x21, 21*8(sp)
+    sd x22, 22*8(sp)
+    sd x23, 23*8(sp)
+    sd x24, 24*8(sp)
+    sd x25, 25*8(sp)
+    sd x26, 26*8(sp)
+    sd x27, 27*8(sp)
+    sd x28, 28*8(sp)
+    sd x29, 29*8(sp)
+    sd x30, 30*8(sp)
+    sd x31, 31*8(sp)
+```
+
+保存 `sstatus`和`sepc`：
+
+``` assembly
+    # t0～t2 的用户值已经保存，可以用它们保存 sstatus 和 sepc
+    csrr t0, sstatus
+    csrr t1, sepc
+    sd t0, 32*8(sp)
+    sd t1, 33*8(sp)
+```
+
+代码最后把原用户栈指针`sp`保存到 `TrapContext.x[2]` 所在的位置：
+
+```assembly
+	# 将 原x2（sp） 写入 TrapContext 的 x2 槽位。
+    csrr t2, sscratch
+    sd t2, 2*8(sp)
+```
+
+**从`TrapContext`中读取内核根页表物理地址、内核栈的虚拟地址和`trap_handler`的虚拟地址：**
+
+```assembly
+    # 从 TrapContext 依次取出 kernel_satp、trap_handler
+    ld t0, 34*8(sp)
+    ld t1, 36*8(sp)
+
+    # 最后采用内核栈 sp
+    ld sp, 35*8(sp)
+
+    # 切换到内核页表，刷新地址翻译缓存
+    csrw satp, t0
+    sfence.vma
+    
+    # 跳转到 trap_handler()
+    jr t1
+```
+
+## `trap_handler()`：异常处理函数
+
+为 U 模式陷入 S 模式的异常处理函数。
+
+由于当前处于内核态了，因此首先要修改 `stvec` 为内核异常入口函数；然后获取这次异常的信息，如发生异常时的线程上下文（`TrapContext`）、以及`scause`和异常码：
+
+``` c
+// 处理来自用户态的中断和同步异常
+void trap_handler()
+{
+    // 内核执行期间若再次发生陷阱，硬件通过 stvec 进入 kernel_trap_entry。
+    set_kernel_trap_entry();
+
+    TrapContext* cx = (TrapContext*)current_trap_cx();
+
+    // RV64 的 scause 最高位区分中断和同步异常，这里取低 12 位用于分发。
+    reg_t scause = r_scause();
+    reg_t cause_code = scause & 0xfff;
+
+```
+
+### 处理中断
+
+``` c
+    // 最高位为 1 表示中断
+    if (scause & 0x8000000000000000ULL) {
+        switch (cause_code) {
+        case 5:  // S 模式时钟中断
+            dispatch_interrupt(cause_code);
+            // dispatch_interrupt 返回后已退出硬中断处理，此时才能轮转同优先级线程。
+            sched_yield();
+            break;
+        case 9:  // S 模式外部中断
+            dispatch_interrupt(cause_code);
+            // 若设备处理程序唤醒了更高优先级的线程，允许其抢占，当前线程保留队列位置。
+            sched_preempt_if_needed();
+            break;
+        default:
+            printk("undefined interrupt scause:%lx\n", scause);
+            panic("unexpected user interrupt");
+        }
+    }
+```
+
+### 处理同步异常
+
+``` c
+    // 为同步异常
+    else {
+        switch (cause_code) {
+        case 8: {  // 用户态执行 ecall
+
+            cx->sepc += 4;  // // sepc 指向 ecall 本身，跳过这条 4 字节指令
+
+            // a7 保存系统调用号，a0～a2 保存参数。sys_yield 等调用可能在内核中切出当前线程。
+            uint64_t result = __SYSCALL(cx->a7, cx->a0, cx->a1, cx->a2);
+            sched_preempt_if_needed();
+
+            // 若发生切换，只有发起调用的线程恢复运行后才会继续到这里。
+            // 将结果写入该线程的 TrapContext，__restore 会把它加载到用户寄存器 a0。
+            cx = (TrapContext*)current_trap_cx();
+            cx->a0 = result;
+            break;
+        }
+        default:
+            printk("undefined exception scause:%lx sepc:%lx stval:%lx\n",
+                   scause, cx->sepc, r_stval());
+            panic("unexpected user exception");
+        }
+    }
+    // 经跳板页 __restore 恢复用户页表和寄存器，最后由 sret 返回用户态。
+    trap_return();
+}
+```
+
+### `trap_return()`：传递新线程的用户态页表 / `TRAPFRAME`虚拟地址
+
+首次被调度时进入 trap_return；后续恢复已有内核调用链时，先从 __switch 调用点继续，最终再进入 trap_return。此处展示 trap_return 函数，这里还没有进入用户态。CPU 仍然在 S 模式，使用内核页表和内核栈，由于切换到了新的任务，因此**需要从新的 TCB 中获取新任务的用户态的根页表的物理地址和`TRAPFRAME`在新线程的虚拟地址空间中的虚拟地址**：
+
+```c
+void trap_return()  
+{  
+    assert(!intr_get());
+    irq_assert_thread_clean(current_thread());
+    task_exit_if_requested();
+    /* 把 stvec 设置为内核和应用地址空间共享的跳板页面的起始地址 */  
+    set_user_trap_entry();
+    /* Trap 上下文在应用地址空间中的虚拟地址 */  
+    u64 trap_cx_ptr = current_thread()->trap_cx_va;
+    /* 要继续执行的应用地址空间的 token */  
+    u64  user_satp = current_thread_user_token();
+	/* 计算_restore函数的虚拟地址 */
+    u64  restore_va = (u64)__restore - (u64)__alltraps + TRAMPOLINE;  
+	asm volatile (    
+			"fence.i\n\t"    
+			"mv a0, %0\n\t"  // 将trap_cx_ptr传递给a0寄存器  
+			"mv a1, %1\n\t"  // 将user_satp传递给a1寄存器  
+			"jr %2\n\t"      // 跳转到restore_va的位置执行代码  
+			:    
+			: "r" (trap_cx_ptr),    
+			"r" (user_satp),
+			"r" (restore_va)
+			: "a0", "a1"
+		);
+  
+}
+```
+
+这段代码准备了三个关键量：
+
+| 变量或寄存器             | 含义                                     |
+| ------------------------ | ---------------------------------------- |
+| `trap_cx_ptr`，传入 `a0` | TrapContext 的虚拟地址                   |
+| `user_satp`，传入 `a1`   | 用户地址空间的页表 token                 |
+| `restore_va`             | trampoline 映射下的 `__restore` 入口地址 |
+
+`restore_va` 的计算是：$ \text{restore\_va} =\text{TRAMPOLINE} +(\_\_restore-\_\_alltraps) $，它利用两个符号之间的偏移量，找到跳板页面中的 `__restore`。例如，假设：
+
+```c
+TRAMPOLINE = 0x3ffffff000
+__restore - __alltraps = 0x100
+```
+
+那么：
+
+```
+restore_va = 0x3ffffff100
+```
+
+为什么不能简单使用普通的 `__restore` 链接地址？因为切换页表之后，CPU 还需要继续执行跳板代码。通常内核页表与用户页表都会把同一个 trampoline 物理页面映射到相同的虚拟地址，因此这段代码可以跨越 `satp` 切换继续运行。
+
+``` assembly
+.section .text.trampoline
+.globl __alltraps
+.align 3
+__alltrap
+
+
+.globl __restore
+.align 3
+__restore:
+...
+```
+
+## `__restore`：回到用户态
+
+先看开头：
+
+```assembly
+.globl __restore
+.align 3
+__restore:
+    # a0: *TrapContext in user space
+    # a1: user space token
+
+    csrw satp, a1
+    sfence.vma
+
+    csrw sscratch, a0
+    mv sp, a0
+```
+
+**首先切换到`trap_return()`通过`a1`寄存器传递的新的用户态根页表：**
+
+```assembly
+csrw satp, a1	# trap_return 中进行了设置
+sfence.vma
+```
+
+`csrw satp, a1` 将包含 Sv39 MODE 和根页表物理页号的 token 写入 satp，切换到用户进程的地址空间。
+
+> 切换到用户页表不等于立刻进入 U 模式。 此时 CPU 仍在 S 模式，只是使用的页表已经变成用户进程的页表。
+
+`sfence.vma` 用于同步地址转换相关状态，避免继续使用不适当的旧 TLB 翻译结果。
+
+**然后把`trap_return()`中通过`a0`寄存器传递的 用户虚拟地址空间中保存`TrapContext`的虚拟地址保存进`sscratch`和`SP`寄存器：**
+
+```assembly
+csrw sscratch, a0
+mv sp, a0
+```
+
+执行后：
+
+```assembly
+sscratch = TRAPFRAME
+sp       = TRAPFRAME
+```
+
+**`__restore` 会以`SP`当作基地址，从`TrapContext`中恢复新任务的用户态的各个寄存器。**
+
+> 为什么要把 `sscratch` 也设置成 `TRAPFRAME`？
+>
+> 因为用户程序恢复执行后，未来再次从 U 模式陷入内核时，`__alltraps` 将使用：
+>
+> ```
+> csrrw sp, sscratch, sp
+> ```
+>
+> 这条指令交换 `sp` 与 `sscratch`。只要 `sscratch` 事先保存了 `TRAPFRAME` 的地址，就能在用户栈和陷入上下文之间完成切换，这是 `sscratch` 的核心用途。
+
+**恢复 `sstatus` 和 `sepc`**：
+
+```assembly
+ld t0, 32*8(sp)
+ld t1, 33*8(sp)
+
+csrw sstatus, t0
+csrw sepc, t1
+```
+
+- `sepc` 决定返回后的 PC。
+- `sstatus` 决定返回后的特权级及中断状态。
+
+在首次启动时，app_init 调用 make_thread，后者已经设置：
+
+```c
+sstatus &= ~SSTATUS_SPP;
+sstatus |= SSTATUS_SPIE;
+cx_ptr->sepc = tasks[app_id].entry;
+```
+
+因此，恢复后 `SPP=0`，为 `sret` 返回到 U 模式做好准备。
+
+**恢复通用寄存器**：
+
+```assembly
+ld x1, 1*8(sp)
+ld x3, 3*8(sp)
+ld x4, 4*8(sp)
+...
+ld x31, 31*8(sp)
+```
+
+每条 `ld` 都从 `TrapContext` 对应的槽位恢复一个通用寄存器。为什么不恢复 `x0`？因为 RISC-V 的 `x0` 永远为零，不能被普通指令修改，所以不需要保存和恢复。
+
+> 为什么暂时不恢复 `x2`，也就是 `sp`？
+>
+> 因为当前的 `sp` 还要充当访问 `TrapContext` 的基地址。如果过早恢复用户栈指针，后面的 `ld` 就会访问错误的位置。因此，代码**把用户栈指针放到最后恢复**。
+
+**最后恢复用户栈`SP`并执行 `sret`**：
+
+```assembly
+ld sp, 2*8(sp)
+
+sret
+```
+
+第一条指令从 `TRAPFRAME+16` 读取用户栈指针，然后将其写入 `sp`。最后：`sret`进入 U 模式，这是整个首次启动链路中真正进入 U 模式的指令。其关键效果是：
+
+1. PC 恢复为 `sepc`。
+2. 特权级恢复为 `sstatus.SPP` 指定的模式。
+3. `SPP=0` 时返回 U 模式。
+4. `SIE` 从 `SPIE` 恢复，并按架构规则更新状态位。
+
+所以第一次执行 `sret` 后：
+
+```c
+PC  = tasks[0].entry
+sp  = tasks[0].ustack
+Mode = U
+```
+
+至此，用户程序开始运行。
 
 ## 系统调用号分发
 
 将系统调用号传入到`a7`寄存器，然后将传入的三个参数分别传入到`a0,a1,a2`寄存器，然后调用`ecall`指令进入内核的异常处理程序，调用完成后内核会将返回值放在`a0`寄存器中。
 
 ```c
-uint64_t syscall(size_t id, reg_t arg1, reg_t arg2, reg_t arg3) {
-
-    register uintptr_t a0 asm ("a0") = (uintptr_t)(arg1);
-    register uintptr_t a1 asm ("a1") = (uintptr_t)(arg2);
-    register uintptr_t a2 asm ("a2") = (uintptr_t)(arg3);
-    register uintptr_t a7 asm ("a7") = (uintptr_t)(id);
-
-    asm volatile ("ecall"
-		      : "+r" (a0)
-		      : "r" (a1), "r" (a2), "r" (a7)
-		      : "memory");
-    return a0;
-}
-
 uint64_t __SYSCALL(size_t id, reg_t arg1, reg_t arg2, reg_t arg3)
 {
     task_exit_if_requested();
@@ -7179,8 +7222,6 @@ uint64_t __SYSCALL(size_t id, reg_t arg1, reg_t arg2, reg_t arg3)
 ```
 
 ## 实现`strlen()`/`memcpy()`
-
-创建`string.c`：
 
 ```c
 #include <timeros/string.h>
@@ -7563,444 +7604,6 @@ void sbi_console_putchar(int ch)
 
 
 
-## `sys_fork()`系统调用
-
-`sys_fork()` 是一次**复制父进程地址空间并创建子进程主线程，并让父子进程从同一个位置继续执行**的操作。用户态 `sys_fork()` 发出编号为 `__NR_clone` 的 `ecall`，内核将它分派给 `__sys_fork()`。
-
-```c
-int sys_fork()
-{
-    return syscall(__NR_clone,0,0,0);
-}
-```
-
-`__sys_fork()` **只支持由进程中唯一存活的 TID 0 线程调用**；如果还有其他线程（包括尚未回收的线程），返回 `-1`。
-
-```c
-static int sole_main_thread(ProcessControlBlock *p)
-{
-    if (current_thread()->tid != 0 || p->live_threads != 1) return 0;
-    for (int i = 0; i < MAX_THREADS; i++)
-        if (tasks[i].process == p && &tasks[i] != current_thread()) return 0;
-    return 1;
-}
-```
-
-### `allocproc`：子进程分配`PID`
-
-调用 `allocproc()`，为**子进程分配新 `PID`、新 PCB 和新用户页表**：
-
-``` c
-// 为新进程分配 PID、页表
-ProcessControlBlock *child = allocproc();
-if (!child) return -1;
-```
-
-### 复制`PID`中记录的信息
-
-然后复制父进程记录的**ELF 映射区结束范围、栈基址和入口地址**，并设置父子关系：
-
-``` c
-// 子进程继承父进程的 ELF 映射区结束地址（页对齐）
-child->base_size = parent->base_size;
-// 用户栈起始地址
-child->ustack_base = parent->ustack_base;
-// 入口函数地址
-child->entry = parent->entry;
-// 设置父子关系
-child->parent = parent;
-```
-
-### 按页复制可加载段
-
-把父进程的可加载的段进行复制和映射：
-
-- 首先**逐页**遍历父进程用户地址空间 [0, base_size)；
-- 通过`PTE`和页表**找到每页对应的物理地址**和页属性；
-- 分配一页新的内存，通过`memcpy`函数**把父进程页的内容复制到子进程当前分配的页中**； 
-- 在子进程的页表下，映射一页的虚拟地址和分配的物理地址；
-
-```c
-int uvmcopy(PageTable* old, PageTable* new, u64 sz)
-{
-    PageTableEntry* pte;
-    u64 i;
-    u8 flags;
-
-    for (i = 0; i < sz; i+=PAGE_SIZE)
-    {
-        VirtPageNum vpn = floor_virts(virt_addr_from_size_t(i));
-        pte = find_pte(old,vpn);
-
-        if (pte != 0)
-        {
-            /* 将PTE 转换为物理地址*/
-            u64 phyaddr = PTE2PA(pte->bits);
-            /* 得到PTE的映射 flags */
-            flags = PTE_FLAGS(pte->bits);
-            /* 分配一页内存 */
-            PhysPageNum ppn = kalloc();
-            if (!ppn.value) return -1;
-            u64 paddr = phys_addr_from_phys_page_num(ppn).value;
-            /* 拷贝内存 */
-            memcpy((void*)paddr,(void*)phyaddr,PAGE_SIZE);
-
-            /* 映射内存 */
-            if (PageTable_try_map(new, i, paddr, flags & ~PTE_V) < 0) {
-                kfree(ppn);
-                return -1;
-            }
-        }
-    }
-    return 0;
-}
-```
-
-### **给子进程创建线程**
-
-分配子进程的 0 号线程的用户栈、内核栈和 TrapContext。
-
-``` c
-// make_thread() 给子进程创建 TID 0，
-TaskControlBlock *newt = make_thread(child, child->entry, 0, 0);
-if (!newt) {
-    freeproc(child);
-    return -1;
-}
-```
-
-### 复制父线程的用户栈和`TrapContext`
-
-完整 fork 实现如下。它先拿 FS 锁，创建独立页表与物理页，最后设置父子关系并克隆 fd 引用；失败时回滚未启动的子进程。
-
-源码：`quard-star/os/src/task.c`，以下为 `__sys_fork()` 的完整函数；依赖的类型、宏及其他函数见原文件。
-
-```c
-int __sys_fork(void)
-{
-    ProcessControlBlock *parent = current_proc();
-    TaskControlBlock *old = current_thread();
-    if (parent->exiting || !sole_main_thread(parent)) return -1;
-    if (fs_lock_interruptible() < 0) return -1;
-    ProcessControlBlock *child = allocproc();
-    if (!child) { fs_unlock(); return -1; }
-    child->base_size = parent->base_size;
-    child->ustack_base = parent->ustack_base;
-    child->entry = parent->entry;
-    if (uvmcopy(&parent->pagetable, &child->pagetable, child->base_size) < 0) {
-        discard_unstarted(child);
-        fs_unlock();
-        return -1;
-    }
-    TaskControlBlock *newt = make_thread(child, child->entry, 0, 0);
-    if (!newt) { discard_unstarted(child); fs_unlock(); return -1; }
-    PageTableEntry *src = find_pte(&parent->pagetable,
-        floor_virts(virt_addr_from_size_t(old->ustack - PAGE_SIZE)));
-    PageTableEntry *dst = find_pte(&child->pagetable,
-        floor_virts(virt_addr_from_size_t(newt->ustack - PAGE_SIZE)));
-    memcpy((void *)PTE2PA(dst->bits), (void *)PTE2PA(src->bits), PAGE_SIZE);
-    memcpy((void *)newt->trap_cx_paddr, (void *)old->trap_cx_paddr, sizeof(TrapContext));
-    ((TrapContext *)newt->trap_cx_paddr)->a0 = 0;
-    ((TrapContext *)newt->trap_cx_paddr)->kernel_sp = newt->kstack;
-    child->parent = parent;
-    fs_fd_clone_locked(child, parent);
-    fs_unlock();
-    return child->pid;
-}
-```
-
-### 为什么父子返回值不同，却从同一位置继续？
-
-> 父线程走完当前这次内核调用，子线程跳过父线程的内核调用过程，直接从复制好的用户态现场开始。
-
-复制 `TrapContext` 时，父线程的 `sepc` 已指向 `ecall` **之后**；因此子线程恢复用户态后也从 `sys_fork()` 后面继续。内核显式把**子线程** `TrapContext` 的 `a0` 设为 `0`，而 `__sys_fork()` 向**父线程**返回子 PID，由 Trap 处理器写入父线程的 `a0`。
-
-```text
-同一条 ecall 之后
-├─ 父进程：sys_fork() 返回子 PID
-└─ 子进程：sys_fork() 返回 0
-```
-
-子线程的**内核 `TaskContext` 没有从父线程复制**：`make_thread()` 已将其初始化为“首次调度时进入 `trap_return`”。调度器选中子线程后，它会用子进程的用户页表和刚复制的用户 TrapContext 恢复现场。
-
-## `sys_exec()`系统调用
-
-用户程序调用 `sys_exec("user_shell")` 时，`sys_exec` 把系统调用号 `221` 放入 RISC-V 的 `a7`，把程序名指针放入 `a1`，然后执行 `ecall`。
-
-```c
-int sys_exec(char* name)
-{
-    return syscall(__NR_execve,0,(reg_t)name,0);
-}
-```
-
-陷入内核后，`trap_handler()`先将保存的 `sepc` 加 4，跳过 `ecall` 指令；`__SYSCALL()`再按调用号分派。分派器用 `user_name(arg2, name)` 逐字节复制有界程序名，再调用 `exec(name)`，不是直接解引用用户地址。
-
-```c
-/* 节选 os/src/syscall.c::__SYSCALL 的 exec 分支 */
-case __NR_execve:
-    return user_name(arg2, name) < 0 ? (u64)-1 : (u64)(long)exec(name);
-```
-
-### 依据`app_name`查找 ELF 文件
-
-当前从 easy-fs 根目录按名字 `efs_lookup()` 获取 inode，再调用 `load_elf()`；旧的 `AppMetadata/get_app_data_by_name()` 内嵌应用表不参与现有实现。此段查找在 FS 锁下完成。
-
-### 替换应用程序
-
-源码：`quard-star/os/src/task.c`，以下为 `exec()` 的完整函数；依赖的类型、宏及其他函数见原文件。
-
-```c
-int exec(const char *name)
-{
-    ProcessControlBlock *p = current_proc();
-    TaskControlBlock *t = current_thread();
-    if (p->exiting || !sole_main_thread(p) || fs_lock_interruptible() < 0) return -1;
-    LoadedImage image = {0};
-    efs_u32 inode;
-    int loaded = -1;
-    if (efs_lookup(fs_instance(), name, &inode) == 0 &&
-        new_pagetable(&image.pagetable) == 0)
-        loaded = load_elf(inode, &image);
-    fs_unlock(); /* No full image rollback, stack work or commit under FS. */
-    if (loaded < 0) goto fail_image;
-#ifdef TIMEROS_SCHED_SELFTEST
-    if (test_exec_stack_action) test_exec_stack_action();
-#endif
-
-    u64 new_stack = image.ustack_base + PAGE_SIZE;
-    PhysPageNum stack_page = {.value = 0};
-    bool stack_mapped = false, trap_mapped = false;
-    stack_page = kalloc();
-    if (!stack_page.value || new_stack + PAGE_SIZE >= t->trap_cx_va) goto fail_stack;
-    if (PageTable_try_map(&image.pagetable, new_stack,
-            phys_addr_from_phys_page_num(stack_page).value, PTE_R | PTE_W | PTE_U) < 0)
-        goto fail_stack;
-    stack_mapped = true;
-    if (PageTable_try_map(&image.pagetable, t->trap_cx_va,
-            t->trap_cx_paddr, PTE_R | PTE_W) < 0) goto fail_stack;
-    trap_mapped = true;
-#ifdef TIMEROS_SCHED_SELFTEST
-    if (test_exec_precommit_action && test_exec_precommit_action()) goto fail_stack;
-#endif
-    if (t->exit_requested) goto fail_stack;
-    PageTable old_pt = p->pagetable;
-    u64 old_size = p->base_size, old_stack = t->ustack - PAGE_SIZE;
-    p->pagetable = image.pagetable;
-    p->base_size = image.base_size;
-    p->ustack_base = image.ustack_base;
-    p->entry = image.entry;
-    t->ustack = new_stack + PAGE_SIZE;
-    TrapContext *cx = (TrapContext *)t->trap_cx_paddr;
-    memset(cx, 0, sizeof(*cx));
-    cx->sstatus = (r_sstatus() & ~SSTATUS_SPP) | SSTATUS_SPIE;
-    cx->sepc = p->entry;
-    cx->sp = t->ustack;
-    cx->kernel_satp = kernel_satp;
-    cx->kernel_sp = t->kstack;
-    cx->trap_handler = (u64)trap_handler;
-    uvmunmap(&old_pt, floor_virts(virt_addr_from_size_t(old_stack)), 1, 1);
-    uvmunmap(&old_pt, floor_virts(virt_addr_from_size_t(t->trap_cx_va)), 1, 0);
-    proc_freepagetable(&old_pt, old_size);
-    return 0;
-
-fail_stack:
-    if (trap_mapped)
-        uvmunmap(&image.pagetable, floor_virts(virt_addr_from_size_t(t->trap_cx_va)), 1, 0);
-    if (stack_mapped)
-        uvmunmap(&image.pagetable, floor_virts(virt_addr_from_size_t(new_stack)), 1, 1);
-    else if (stack_page.value) kfree(stack_page);
-fail_image:
-    if (image.pagetable.root_ppn.value) proc_freepagetable(&image.pagetable, image.base_size);
-    return -1;
-}
-```
-
-`exec()` 只允许唯一存活且无其他未回收线程的 TID 0 调用。它先在临时 LoadedImage 中加载 ELF，建立新栈和对现有 TrapFrame 的借用映射，检查退出请求后再提交。提交前任何失败都只清理新映射，旧程序继续运行并得到 -1；借用的 TrapFrame 必须以 do_free=0 解除，不能误释放。
-
-提交后重置同一 TrapContext 的用户 PC、SP 和内核字段，释放旧用户映射；PID、当前 TCB 和 fd 仍属于同一进程。没有实现 argv/envp。`load_elf()` 的段验证与零页策略见内存管理章节。
-
-## `sys_exit()`系统调用
-
-此系统调用目的是：**退出当前进程**。
-
-把退出码放入`a0`，通过`ecall`进入内核态。系统调用分派随后调用`void exit_current_and_run_next(u64 exit_code)`。
-
-```c
-int sys_exit(u64 exit_code)
-{
-    return syscall(__NR_exit,exit_code,0,0);
-}
-```
-
-### 如果是 0 号进程
-
-PID 0 充当 init/shell，整体退出请求禁止针对它；最后一个线程退出也会 panic，避免失去收养孤儿和回收子进程的主体。普通子进程整体退出由以下函数发起：
-
-源码：`quard-star/os/src/task.c`，以下为 `exit_current_and_run_next()` 的完整函数；依赖的类型、宏及其他函数见原文件。
-
-```c
-void exit_current_and_run_next(u64 exit_code)
-{
-    intr_off();
-    TaskControlBlock *self = current_thread();
-    mutex_assert_unheld(self);
-    irq_assert_thread_clean(self);
-    request_process_exit(self->process, (int)exit_code);
-    thread_exit(self->process->exit_code);
-}
-```
-
-### 把尚未退出的线程标记为`Zombie`
-
-当前实现先 **请求退出**，不是直接把所有兄弟线程改成 Zombie。首次请求保存进程退出码，对各活线程置 `exit_requested` 并中断可取消等待；持有资源或有在途磁盘请求的线程完成操作、解锁后在安全边界响应。以下分别是请求函数和单线程完成退出的实现：
-
-源码：`quard-star/os/src/task.c`，以下为 `request_process_exit()` 的完整函数；依赖的类型、宏及其他函数见原文件。
-
-```c
-static void request_process_exit(ProcessControlBlock *p, int code)
-{
-    assert(!intr_get() && !in_hard_interrupt() && p && p->used && p->pid != 0);
-    if (p->zombie) return;
-    if (!p->exiting) { p->exiting = true; p->exit_code = code; }
-    for (int i = 0; i < MAX_THREADS; ++i)
-        if (tasks[i].process == p && tasks[i].task_state != Zombie) {
-            tasks[i].exit_requested = true;
-            wait_queue_interrupt(&tasks[i]);
-        }
-}
-```
-
-源码：`quard-star/os/src/task.c`，以下为 `thread_exit()` 的完整函数；依赖的类型、宏及其他函数见原文件。
-
-```c
-void thread_exit(int code)
-{
-    intr_off();
-    TaskControlBlock *t = current_thread();
-    ProcessControlBlock *p = t->process;
-    mutex_assert_unheld(t);
-    irq_assert_thread_clean(t);
-    assert(t->task_state == Running && !t->wait_entry && !t->wait_interruptible);
-    if (p->pid == 0 && p->live_threads == 1) panic("init exiting");
-    if (p->exiting) code = p->exit_code;
-    if (p->live_threads == 1) {
-        /* Keep this thread Running/live while final close sleeps on FS.
-         * Parents cannot observe Zombie or free this active kernel stack. */
-        fs_fd_close_all(p);
-        mutex_assert_unheld(t);
-        irq_assert_thread_clean(t);
-        p->cleanup_done = true;
-        children_proc_clear(p);
-    }
-    if (p->exiting) code = p->exit_code; /* Request may arrive during final close. */
-    t->exit_code = code;
-    t->task_state = Zombie;
-    --p->live_threads;
-    if (!p->live_threads) {
-        assert(p->cleanup_done);
-        if (!p->exiting) p->exit_code = code;
-        p->zombie = true;
-        if (p->parent) wake_all(&p->parent->child_exit_wait);
-    }
-    schedule();
-    panic("thread_exit returned");
-}
-```
-
-最后一个线程先关闭 fd、收养子进程，清理完成后才发布进程 Zombie 并唤醒父进程。这样父进程不会回收一个仍在做最终清理的内核栈。
-
-### 调用`schedule()`切换可运行线程
-
-退出线程设为 Zombie 后调用 `schedule()`，不会再次被选择；资源由另一个线程执行 wait/reap 回收。没有 Ready 线程时进入 idle，不能把 Blocked 或 Zombie 临时当成可运行线程。完整调度器见调度章节。
-
-## `sys_waitpid()`系统调用
-
-``` c
-#define __NR_waitid 95
-
-/* 等待任一子进程退出, 返回其 pid */
-int sys_waitpid()
-{
-    return syscall(__NR_waitid,0,0,0);
-}
-
-
-case __NR_waitid:
-    return __sys_wait();
-
-
-int __sys_wait()
-{
-    return wait();
-}
-```
-
-### 遍历进程表，找到僵尸子进程
-
-源码：`quard-star/os/src/task.c`，以下为 `wait()` 的完整函数；依赖的类型、宏及其他函数见原文件。
-
-```c
-int wait(void)
-{
-    assert(!in_hard_interrupt() && current_thread() && !current_thread()->held_count);
-    ProcessControlBlock *p = current_proc();
-    reg_t sie = irq_save();
-    int result = -1;
-    for (;;) {
-        if (current_thread()->exit_requested) break;
-        bool havekids = false;
-        for (int i = 0; i < MAX_TASKS; i++) {
-            ProcessControlBlock *child = &processes[i];
-            if (!child->used || child->parent != p) continue;
-            havekids = true;
-            if (child->zombie) {
-                result = child->pid;
-                freeproc(child);
-                goto out_wait;
-            }
-        }
-        if (!havekids) break;
-#ifdef TIMEROS_SCHED_SELFTEST
-        if (test_wait_before_sleep_action) test_wait_before_sleep_action();
-#endif
-        if (sleep_on_interruptible(&p->child_exit_wait) < 0) break;
-    }
-out_wait:
-    irq_restore(sie);
-    return result; /* Cancellation unwinds to the caller's safe boundary. */
-}
-```
-
-`sys_waitpid()` 无参数，等待任意子进程，成功返回回收的 **PID**；无子进程或取消返回 -1。有活子进程时在 `child_exit_wait` 队列阻塞，唤醒后重新检查，不以循环 yield 轮询。它不返回退出码，也不能指定某个 PID。
-
-### 删除进程
-
-源码：`quard-star/os/src/task.c`，以下为 `freeproc()` 的完整函数；依赖的类型、宏及其他函数见原文件。
-
-```c
-void freeproc(ProcessControlBlock *p)
-{
-    if (!p || !p->used || p == current_proc()) panic("freeproc: active");
-    reg_t sie = irq_save();
-    for (int i = 0; i < MAX_THREADS; i++)
-        if (tasks[i].process == p) mutex_assert_unheld(&tasks[i]);
-    assert(p->zombie && p->cleanup_done && p->live_threads == 0);
-    for (int i = 0; i < MAX_THREADS; i++)
-        if (tasks[i].process == p) {
-            irq_assert_thread_clean(&tasks[i]);
-            assert(tasks[i].task_state == Zombie);
-            assert(!tasks[i].wait_entry && !tasks[i].wait_queue && !tasks[i].wait_interruptible);
-        }
-    assert(list_empty(&p->child_exit_wait.head));
-    for (int i = 0; i < MAX_FD; ++i) assert(!p->fds[i]);
-    for (int i = 0; i < MAX_THREADS; i++)
-        if (tasks[i].process == p) reap_thread(&tasks[i]);
-    proc_freepagetable(&p->pagetable, p->base_size);
-    memset(p, 0, sizeof(*p));
-    irq_restore(sie);
-}
-```
 
 ## `sys_waittid()`系统调用
 
@@ -8082,193 +7685,833 @@ int printf(const char* s, ...)
 
 两个文件各有静态 1000 字节输出缓冲区；用户 vprintf 当前没有与内核相同的长度保护，也没有提供多线程重入保证，不能把它写成完整安全的 libc printf。
 
-# I/O 设备管理
+# 设备树
 
-## 设备树
+## 数据结构
 
-本项目的机器是自定义的 **quard-star**，普通运行参数为 `-M quard-star -smp 1 -m 1G`；`-cpu` 选择 CPU 类型，`-smp` 指定数量。不能套用 QEMU `virt` 自动生成 DTB 的行为：本板的 RAM 固定分配 1 GiB，两份设备树由 `quard-star/dts/` 的手写 DTS 编译，板级代码没有替我们生成它们。
+### `fdt_header`：设备树头
 
-<img src="./assets/典型设备树.png" alt="典型设备树" style="zoom:80%;" />
+DTB 是按照特定格式组织的二进制数据，主要包含四个部分：
 
-### DTS、DTB 与内核节点树
+<img src="./assets/设备树文件.png" alt="设备树文件" style="zoom: 50%;" />
 
-DTS 是硬件描述的文本源码，DTB/FDT blob 是编译后的二进制格式。TimerOS 再把 DTB 展开成可遍历的 `DtNode/DtProperty` 节点树；三者不能都叫“文本文件”。DT 描述硬件和启动约定，本身不会创建 QEMU 设备，也不会改变实际接线。
+根据设备树规范，`fdt_header` 中的字段均为**32位大端整数**（Big-endian），其中 `totalsize` 表示整个 DTB 的字节数。
 
-规范中的 `reg` cell 数量由父节点规定，`compatible` 可为按具体到通用顺序排列的字符串列表，`phandle` 标识节点引用；DTS 的 `label:` 是源码标签，`&label` 可被 dtc 编为 phandle，不能假设标签名就是内核路径或 alias。规范入口：[DTSpec 设备树基础](https://devicetree-specification.readthedocs.io/en/stable/devicetree-basics.html)、[DTB 二进制布局](https://devicetree-specification.readthedocs.io/en/stable/flattened-format.html)。
+``` c++
+struct fdt_header {
+	fdt32_t magic;			     /* 设备树魔数，值为 FDT_MAGIC */
+	fdt32_t totalsize;		 	 /* 整个设备树二进制数据的总字节数 */
+	fdt32_t off_dt_struct;		 /* 结构块相对于设备树起始地址的字节偏移 */
+	fdt32_t off_dt_strings;		 /* 字符串块相对于设备树起始地址的字节偏移 */
+	fdt32_t off_mem_rsvmap;		 /* 内存保留表相对于设备树起始地址的字节偏移 */
+	fdt32_t version;		 	 /* 设备树二进制格式版本 */
+	fdt32_t last_comp_version;	 /* 向后兼容的最低格式版本 */
 
-| 表示 | 本项目位置 | 使用者与职责 |
-| --- | --- | --- |
-| SBI DTS → SBI DTB | `dts/quard_star_sbi.dts` → `output/opensbi/quard_star_sbi.dtb` | OpenSBI 解析 CPU、UART、PLIC/CLINT 和 Domain；输入地址 `0x82200000` |
-| 内核 DTS → 内核 DTB | `dts/quard_star_kernel.dts` → `output/os/quard_star_kernel.dtb` | TimerOS 的单 hart Sv39、PLIC、UART0/1、VirtIO 和控制台/磁盘别名；输入地址 `0x82000000` |
-| DTB 副本与节点树 | `os/src/dt.c` 的 owned_blob、arena、tree | 内核拥有并保留整个启动期，查询不依赖原输入缓冲区继续存在 |
+	/* 以下字段从格式版本 2 开始提供 */
+	fdt32_t boot_cpuid_phys;	 /* 启动处理器的物理编号 */
+	/* 以下字段从格式版本 3 开始提供 */
+	fdt32_t size_dt_strings;	 /* 字符串块的字节数 */
 
-SBI 树列出八个 hart、mmu-type 为 sv48，不能据此认定 TimerOS 开启 Sv48 或普通脚本已经创建八核。内核树只描述 hart0、mmu-type 为 sv39，实际页表模式还由内核 MAKE_SATP 实现决定。
-
-### 从构建到入口参数
-
-以下是 `quard-star/build.sh` 中 DT 相关命令节选，SHELL_FOLDER 为内层 `quard-star/` 的绝对路径，目录准备等省略：
-
-```sh
-dtc -I dts -O dtb -o "$SHELL_FOLDER/output/opensbi/quard_star_sbi.dtb" "$SHELL_FOLDER/dts/quard_star_sbi.dts"
-dtc -I dts -O dtb -o "$SHELL_FOLDER/output/os/quard_star_kernel.dtb" "$SHELL_FOLDER/dts/quard_star_kernel.dts"
-dd of=fw.bin bs=1k conv=notrunc seek=512 if="$SHELL_FOLDER/output/opensbi/quard_star_sbi.dtb"
-dd of=fw.bin bs=1k conv=notrunc seek=1024 if="$SHELL_FOLDER/output/os/quard_star_kernel.dtb"
+	/* 以下字段从格式版本 17 开始提供 */
+	fdt32_t size_dt_struct;		 /* 结构块的字节数 */
+};
 ```
 
-`fw.bin` 是 32 MiB 的 pFlash 原始镜像，物理基址 `0x20000000`。固件偏移、Flash 地址、DRAM 地址是三个不同的数：
-
-| DTB | 文件偏移 | Flash 地址 | Loader 目标窗口 |
-| --- | --- | --- | --- |
-| OpenSBI | `0x80000` | `0x20080000` | `[0x82200000,0x82280000)` |
-| TimerOS | `0x100000` | `0x20100000` | `[0x82000000,0x82080000)` |
-
-`boot/start.s` 用 load_data 每次 4 字节拷贝固定的 512 KiB 窗口；不是 dtc 直接把 DTB 放到 DRAM，也不是 Loader 将 DTS 解析成节点。
-
-```text
-Loader: a0=mhartid, a1=0x82200000 → OpenSBI @0x80000000
-  fw_platform_init(arg0..arg4): arg1 为 SBI DTB，返回原 arg1
-  domains_init: fdt_domains_populate(fdt_get_address())
-  untrusted-domain: next-addr=0x80200000, next-mode=1, next-arg1=0x82000000
-  final_init(cold): 对 scratch 下一阶段参数指向的内核树做 fixup
-  sbi_hart_switch_mode: a0=hartid, a1=next_arg1，mret → S
-TimerOS entry.S: 设置 sp，call os_main(hart, dtb)
-  board_prepare → dt_load → 注册驱动 → platform_prepare → 绑定资源
-```
-
-`FW_JUMP_ADDR=0` 不覆盖上述 Domain 的有效下一跳。OpenSBI 接收树和交给内核的树在本项目中是两个独立缓冲区；不能把固件 FDT fixup 和 TimerOS 的 unflatten 当成同一过程。
-
-### DTB 副本、校验和展开
-
-源码为 `os/include/timeros/dt.h`、`os/src/dt.c`，解析原语来自仓库随附的只读 libfdt。`board_prepare()` 先检查入口 DTB 8 字节对齐、位于内核可访问 DRAM，并保证读 64 KiB 不越过 PHYSTOP；地址 0、Flash 或越界地址不会直接解引用。
-
-`dt_load(blob, bytes)` 的顺序：
-
-1. 清空树元数据，读取 header 中的大端 totalsize，拒绝超出输入长度或 64 KiB 上限的 blob。
-2. 先复制 totalsize 字节到内核 `owned_blob`，再对副本执行 `fdt_check_full()`，检查整体结构与边界；这不是签名认证或校验和验证。
-3. 第一次 `unflatten(true)` 只计算节点和属性结构所需 arena，检查深度/容量；第二次实际建立 parent、child、sibling、全节点 next 链与属性链，比较用量并检查边界哨兵。
-4. 拒绝同节点重复属性，以及无效、重复、长度错误或 `phandle/linux,phandle` 不一致的引用标识；失败返回负错误码，调用方停止使用该树。
-
-容量限制为 **blob 64 KiB、arena 128 KiB、深度编号小于 32**，不是动态无限扩容。节点/属性结构放在 arena，属性名、值和节点名仍引用 owned_blob；它们具有启动期生命周期。没有运行期热插拔、overlay、卸载、引用计数或修改树接口；重新调用 dt_load 也不能保持旧查询指针有效。
-
-结构节选（成员含义与源码一致，类型依赖见 dt.h）：
+### `DtTree`：描述设备树 
 
 ```c
-typedef struct dt_property {
-    const char *name;
-    const void *value;
-    unsigned length;
-    struct dt_property *next;
-} DtProperty;
+typedef struct {
+    DtNode *root, *nodes;
+    size_t blob_bytes, arena_bytes;
+    unsigned node_count, property_count;
+} DtTree;
+```
+
+### `DtNode`：设备树节点
+
+``` c++
 typedef struct dt_node {
     const char *name;
-    u32 phandle;
+    u32         phandle;
     struct dt_node *parent, *child, *sibling, *next;
     DtProperty *properties;
 } DtNode;
 ```
 
-### 属性、路径、别名与 phandle 查询
+#### `phandle`：传递资源依赖关系
 
-| 接口（`dt.h/dt.c`） | 实际语义 |
-| --- | --- |
-| `dt_property(node,name)` | 返回属性描述，缺失返回空指针；value 是原始字节 |
-| `dt_read_u32 / dt_read_u32_array` | 检查长度/索引，按大端读取 32 位 cell，0 成功、负值失败 |
-| `dt_read_string / dt_string_at` | 读取首字符串或列表第 index 项，校验终止符，不能把任意属性当字符串 |
-| `dt_read_bool` | 属性存在即为真，适用于 DTS 的 `interrupt-controller;` 等存在性标记 |
-| `dt_find_path` | 按绝对路径逐级匹配完整节点名，包含 @unit-address |
-| `dt_resolve_path` | 绝对路径或 `/aliases` 中的别名；去掉输入的 `:options` 后查路径，长度受 256 字节临时数组限制 |
-| `dt_find_phandle` | 按非零、非 0xffffffff 的 ID 查节点；不是按字符串标签查询 |
-| `dt_available` | 本节点及祖先的 status 缺失或为 ok/okay 才可用；disabled 或坏字符串使其不可用 |
+设备树的父子关系可以描述设备的层级结构，但无法直接描述不同节点之间的资源依赖关系。**phandle 本质上是设备树节点的唯一数字标识符，而不是内存指针。** 它用于表达设备之间的资源依赖关系。
 
-下面是查询示意，依赖成功的 dt_load，不是独立应用程序：
+#### `parent、child、sibling`：组织成树
+
+> **为什么需要`*parent, *child, *sibling, *next`？**
+
+将独立的 `DtNode` 节点组织成一棵设备树，**同时维护一条可以遍历所有节点的全局链表**。其中，前三个指针负责维护树状结构，第四个指针负责维护线性结构。
+
+| 指针      | 指向                   | 作用           |
+| --------- | ---------------------- | -------------- |
+| `parent`  | 父节点                 | 向上查找       |
+| `child`   | 第一个子节点           | 向下查找       |
+| `sibling` | 下一个兄弟节点         | 同层遍历       |
+| `next`    | 全局链表中的下一个节点 | 遍历整棵设备树 |
+
+假设有如下设备树：
+
+``` c
+/ {
+    cpus {
+        cpu@0 {};
+        cpu@1 {};
+    };
+
+    soc {
+        uart@10000000 {};
+        gpio@10001000 {};
+        spi@10002000 {};
+    };
+};
+```
+
+在内存中，可以通过三个指针建立如下关系：
+
+<img src="./assets/左孩右兄.png" alt="左孩右兄" style="zoom:67%;" />
+
+这种数据结构被称为**左孩子右兄弟表示法（Left-Child Right-Sibling Representation，LCRS）**，这里额外增加了父节点指针。
+
+> **为什么 child 只指向第一个子节点？**
+
+因为设备树是一棵多叉树，每个节点的子节点数量并不固定。例如，`soc` 有三个子节点，但不需要定义三个 `child` 指针。只需要：
 
 ```c
-DtNode *chosen = dt_find_path("/chosen");
-const char *path;
-if (dt_read_string(chosen, "stdout-path", &path) == 0) {
-    DtNode *console_node = dt_resolve_path(path);
-    /* 检查 console_node 和 dt_available() 后再使用。 */
+soc->child = uart;
+
+uart->sibling = gpio;
+gpio->sibling = spi;
+spi->sibling  = NULL;
+```
+
+这样无论一个节点有多少个子节点，都只需要一个 `child` 指针。遍历 `soc` 的所有直接子节点：
+
+```c
+for (DtNode *n = soc->child; n; n = n->sibling) {
+    printf("%s\n", n->name);
 }
-DtNode *serial = dt_resolve_path("serial0");
-/* reg/interrupt-parent 等应使用 dt_get_reg()/dt_get_irq() 继续解析。 */
 ```
 
-默认 `/chosen/stdout-path` 是 `/soc/uart@10000000:115200n8`，路径解析器仅去掉后缀，**不会解析后缀并据此设置波特率**。非控制台 UART 的参数来自 `clock-frequency/current-speed`；控制台保留固件线路设置。
+> **为什么需要 parent？**
 
-### compatible 匹配、资源与 initcall/probe
+设备树中的许多属性需要结合父节点或祖先节点才能正确解析。例如：
 
-`os/include/timeros/platform.h` 区分两层：PlatformDriver 用 DtMatch 表匹配节点；Device/Driver 则提供字符/块设备操作。`platform_match()` 按节点 compatible 列表顺序，逐个查已注册驱动的匹配表，不通过驱动名字兜底。
+```
+soc {
+    #address-cells = <1>;
+    #size-cells = <1>;
 
-| 节点 compatible | 平台驱动 | probe 后的作用 |
-| --- | --- | --- |
-| `riscv,plic0` | board.c 的 plic_driver | 初始化公共 IRQ 控制器 |
-| `ns16550a` | uart.c 的 uart_platform_driver | 注册/初始化字符 Device，绑定 UART 私有实例 |
-| `virtio,mmio` | virtio_disk.c 的 virtio_platform_driver | 注册/初始化根块设备 Device |
-
-注册函数通过 `DRIVER_INITCALL` 放入 `.initcall.driver`，probe 入口通过 `PROBE_INITCALL` 放入 `.initcall.probe`；`os.ld` 用 KEEP 保留，`initcall.c` 在指定启动阶段遍历函数指针。它不是 ELF 构造函数自动执行机制，也不依赖源码目录的遍历顺序。
-
-```text
-os_main（SIE=0）
-  board_prepare
-    dt_load → 检查根 compatible=riscv-quard-star
-    initcall_run_drivers → 注册 PLIC/UART/VirtIO 匹配表
-    platform_prepare → 枚举、匹配、解析并检查资源；此时不 probe 设备
-    prepare_devices → 别名/控制台绑定，建立 BoardResource 与 Device
-  frame_alloctor_init → kvminit（按相同资源快照映射 MMIO）
-  fs_sync_init → binit → procinit → kvminithart
-  set_kernel_trap_entry → timer_init → device_init
-    board_probe → initcall_run_probes → platform_probe_all
-      phase 0: PLIC；phase 1: UART/VirtIO
-      device_register → device_initialize → init/IRQ 注册/READY/start/IRQ enable
-  fs_init → load_initproc → app_init → run_first_task
+    uart@10000000 {
+        reg = <0x10000000 0x100>;
+    };
+};
 ```
 
-`platform_prepare()` 从根的子节点出发，仅继续递归具有 `simple-bus` 的可用总线；无 compatible 或 disabled 节点不作为设备枚举，未知 compatible 可被记录并打印 unmatched，**不会调用驱动**。未知节点也消耗枚举表容量。上限为 16 个平台节点、8 个驱动。
+解析 UART 的 `reg` 属性时，需要访问其父节点的 `#address-cells` 和 `#size-cells`，才能知道地址和长度分别占用多少个32位 Cell。通过 `parent` 可以直接访问：
 
-`dt_get_reg()` 只支持父节点 1/2 个地址 cell 和 1/2 个 size cell、单个 reg tuple，以及沿途明确为空的 ranges（恒等地址）；非空/缺失 ranges 的中间总线、多 reg 范围等返回不支持。`dt_get_irq()` 支持可继承 interrupt-parent、一个 interrupt cell 的 interrupts；普通设备的 interrupts-extended 当前不支持。PLIC 自身则由专用逻辑解析 interrupts-extended，从匹配启动 hart 且 IRQ=9 的条目**位置**推导 S context；不是把 phandle 或 IRQ 9 本身当 context 编号。
+```c
+DtNode *parent = uart->parent;
 
-资源检查包括溢出、空长度、MMIO 位于低地址且不侵入 DRAM、单资源不超过 64 MiB、按页区间重叠、重复 IRQ、唯一 PLIC、源数 1..126、context 寄存器落在 reg 范围内，以及各设备 IRQ 指向该 PLIC。UART 允许字节寄存器基址，PLIC/VirtIO 还要求 4 字节对齐。资源错误会先打印节点和错误，然后由 os_main panic；没有带坏资源继续 probe 的路径。
-
-### 别名、MMIO、IRQ 和控制台
-
-`prepare_devices()` 要求 serial0、serial1、disk0 和 stdout-path 可解析；两串口 alias 必须不同，控制台必须指向其中一个且可用，disk0 必须可用。设备名称 uart0/uart1 跟随 alias，底层私有实例下标可跟随枚举顺序；不能把两者混为一个编号。允许禁用非控制台 UART1，但不能省掉所需别名定义或禁用所选控制台。
-
-| 默认内核设备 | MMIO / 长度 | PLIC ID | 使用方式 |
-| --- | --- | --- | --- |
-| PLIC | `0x0c000000 / 0x210000` | CPU 的 SEIP，非外设源号 | hart0 S context=1，有效源1..126 |
-| UART0 | `0x10000000 / 0x1000` | 10 | serial0，默认 stdin；保留固件线路配置 |
-| UART1 | `0x10001000 / 0x1000` | 11 | serial1，可选的第二字符设备 |
-| VirtIO-MMIO | `0x10100000 / 0x1000` | 1 | disk0，根块设备；仅一个实例 |
-
-这些 MMIO 区域由 `kvmmake()` 通过 board 快照映射，IRQ 层同样从 board_plic 计算寄存器，驱动从 Device.resource 获取基址和 IRQ。PLIC 先就绪，再允许 UART/VirtIO 使能中断。UART 各有独立缓冲/等待队列；VirtIO init 失败时不进入磁盘挂载。
-
-需要保留的现状差异：QEMU `serial_mm_init()` 的 baudbase 实参为 **399193**；DTS 与静态板级参数为 `clock-frequency=3686400`、`current-speed=115200`，UART1 按后者算出 divisor=2。两者数值约定不一致，源码注释也明确保留了该差异；笔记不猜测其物理波特率是否准确。DT console 选择用于 TimerOS 字符输入与 Device 绑定；`printk` 和当前 sys_write 的 stdout 仍经 SBI console，它们的路由由 **SBI 树**选定，不会自动随内核 stdout-path 改到另一串口。
-
-### DEVICE_TREE=1/0 与失败处理
-
-`os/Makefile` 默认 `DEVICE_TREE=1`，只接受 0/1，并定义 `TIMEROS_DEVICE_TREE`。为 1 才编译 dt/platform/initcall 和必要的只读 libfdt 单元；为 0 时 `board_prepare()` 忽略 hart/DTB 参数，使用 board.c 中静态的 PLIC、UART0/1、VirtIO 资源，仍走公共设备/IRQ 接口。配置记录同时包含 IRQ_DEBUG/DEVICE_TREE，开关改变会让对象重编译。
-
-```sh
-# 在外层工作区根目录执行；会在项目输出目录生成构建产物
-make -C quard-star/os DEVICE_TREE=1
-make -C quard-star/os DEVICE_TREE=0
+dt_property(parent, "#address-cells");
+dt_property(parent, "#size-cells");
 ```
 
-静态模式是编译选择，**不是 DT 失败后的自动回退**。DT 模式入口/结构/资源错误立即停止启动；非控制台 UART 初始化失败可保留为 FAILED 并继续，控制台与根磁盘属于 required，失败则停止。platform_probe_all 分两轮保证 PLIC 优先，避免节点重排改变依赖顺序；不支持共享 IRQ、延迟 probe、运行期注册或多实例 VirtIO。
+此外，地址转换（`ranges`）、中断父节点查找、完整节点路径构建等操作也可能需要**沿着父节点向上查找**。
 
-### 验证示例与证据范围
+#### `next`：建全局节点链表
 
-下面是现有验证入口，命令用途按实际脚本核对；运行结果应以本次日志为准：
+仅凭 `parent`、`child`、`sibling`，实际上已经可以完整描述一棵设备树。那么为什么还需要 `next`？因为有些操作并不关心节点的层级关系，只希望遍历所有节点，例如根据 `phandle` 查找节点。假设**按照深度优先顺序**构建全局链表，这样，查找指定 `phandle` 的节点就非常简单：
 
-```sh
-python3 quard-star/test/dt/host.py
-make -C quard-star/os dt-test
-make -C quard-star/os dt-demo
+``` c
+DtNode *dt_find_by_phandle(u32 phandle)
+{
+    for (DtNode *n = tree.nodes; n; n = n->next) {
+        if (n->phandle == phandle)
+            return n;
+    }
+
+    return NULL;
+}
 ```
 
-宿主 host.py 使用生产 dt.c/platform.c 和真实 dtc，覆盖损坏/截断 DTB、cell/字符串、phandle、深度/容量、IRQ/MMIO/context 等。QEMU 矩阵在同一内核 ELF 下替换 DTB，覆盖禁用可选串口、节点重排/alias 交换、未知节点和必需资源失败；还覆盖原始 DTB 地址后再查询，验证 owned_blob 的寿命，并实际执行 UART/磁盘 I/O。正常固件演示再启动 shell 运行文件测试。失败场景须匹配预期诊断，超时不能算通过。
+### `DtProperty`：设备树属性
 
-辅助材料见 [设备树实现与验收笔记](../quard-star-device-tree-plan.md)、`quard-star/test/README.md` 和 `doc/quard-star-fdt-evidence/`；其中已有的数量、哈希和耗时均是**历史记录**，除本轮明确重跑并注明的项目外，不当作本轮执行结论。BOOT_READY 的计时窗口还包含诊断输出，不代表纯 DT 解析耗时或真实硬件性能。
+以**单向链表**组织。**采用 void *指针 + len 存储数据。**
+
+``` c
+typedef struct dt_property {
+    const char *name;
+    
+    /* 采用 void *指针 + len 存储数据 */
+    const void *value;
+    unsigned    length;
+    
+    struct dt_property *next;
+} DtProperty;
+```
+
+## 解析 DTB
+
+### 存储形式
+
+设备树是树状结构：
+
+``` c
+/dts-v1/;
+
+/ {
+    compatible = "demo,my-board";
+    #address-cells = <1>;
+    #size-cells = <1>;
+
+    chosen {
+        bootargs = "console=ttyS0";
+    };
+
+    soc {
+        compatible = "simple-bus";
+        #address-cells = <1>;
+        #size-cells = <1>;
+
+        uart@10000000 {
+            compatible = "ns16550a";
+            reg = <0x10000000 0x100>;
+            clock-frequency = <50000000>;
+            status = "okay";
+        };
+
+        gpio@10001000 {
+            compatible = "demo,gpio";
+            reg = <0x10001000 0x100>;
+        };
+    };
+};
+```
+
+但 DTB 并不是直接将这些**节点**存成 C 语言的树形结构，而是**将它们编码成一串连续的 Token**。其中最重要的有四种：
+
+| Token            | 数值 | 含义           |
+| ---------------- | ---- | -------------- |
+| `FDT_BEGIN_NODE` | 1    | 节点开始       |
+| `FDT_END_NODE`   | 2    | 节点结束       |
+| `FDT_PROP`       | 3    | 属性           |
+| `FDT_NOP`        | 4    | 空操作         |
+| `FDT_END`        | 9    | 整棵设备树结束 |
+
+例如，上面的设备树可以简化成以下结构块：
+
+```c
+FDT_BEGIN_NODE  "" (name)  00 00 00 (padding)
+
+    FDT_PROP  14 (len)  0  (nameoff)  "demo,my-board\0" (value)  00 00 (padding)
+
+    FDT_PROP  4  (len)  11 (nameoff)  00 00 00 01 (value)
+
+    FDT_PROP  4  (len)  26 (nameoff)  00 00 00 01 (value)
+
+
+    FDT_BEGIN_NODE  "chosen\0" (name)  00 (padding)
+
+        FDT_PROP  14 (len)  38 (nameoff)  "console=ttyS0\0" (value)  00 00 (padding)
+
+    FDT_END_NODE
+
+
+    FDT_BEGIN_NODE  "soc\0" (name)
+
+        FDT_PROP  11 (len)  0 (nameoff)  "simple-bus\0" (value)  00 (padding)
+
+        FDT_PROP  4 (len)  11 (nameoff)  00 00 00 01 (value)
+
+        FDT_PROP  4 (len)  26 (nameoff)  00 00 00 01 (value)
+
+        FDT_NOP
+
+
+        FDT_BEGIN_NODE  "uart@10000000\0" (name)  00 00 (padding)
+
+            FDT_PROP  9 (len)  0 (nameoff)  "ns16550a\0" (value)  00 00 00 (padding)
+
+            FDT_PROP  8 (len)  47 (nameoff)  10 00 00 00 00 00 01 00 (value)
+
+            FDT_PROP  4 (len)  51 (nameoff)  02 FA F0 80 (value)
+
+            FDT_PROP  5 (len)  67 (nameoff)  "okay\0" (value)  00 00 00 (padding)
+
+        FDT_END_NODE
+
+
+        FDT_BEGIN_NODE  "gpio@10001000\0" (name)  00 00 (padding)
+
+            FDT_PROP  10 (len)  0 (nameoff)  "demo,gpio\0" (value)  00 00 (padding)
+
+            FDT_PROP  8 (len)  47 (nameoff)  10 00 10 00 00 00 01 00 (value)
+
+        FDT_END_NODE
+
+    FDT_END_NODE
+
+FDT_END_NODE
+
+FDT_END
+```
+
+### 节点展开成树
+
+#### 深度优先前序遍历
+
+> **深度优先遍历中，父节点一定先于自己的所有子节点出现。**因此，当遍历到一个节点时，我们可以利用它的深度，直接找到之前已经访问过的父节点。
+
+设备树本质上是一棵多叉树，一个节点可以有任意多个子节点。例如，假设设备树结构如下：
+
+<img src="./assets/左孩右边兄弟.png" alt="左孩右边兄弟" style="zoom:67%;" />
+
+第二种结构并不是改变了设备树的逻辑关系，而是改变了它在内存中的组织方式。对于每个节点，只需要两个指针：
+
+``` c++
+typedef struct dt_node {
+	/*...*/
+    struct dt_node *child, *sibling;
+} DtNode;
+```
+
+这样，**无论一个节点有多少个孩子，都可以用两个指针表示。**
+
+#### `unflatten()`：展开成树
+
+**按照深度优先遍历，依据左孩右兄的算法展开成树：**
+
+``` c
+// 把 DTB 中按顺序排列的节点和属性，组织成内存中方便查询的树
+static int unflatten(bool dry)
+{
+    DtNode *parents[DT_DEPTH_LIMIT];    // 当前深度分支 depth 的父节点
+    DtNode *last_child[DT_DEPTH_LIMIT]; // 当前深度分支 depth 的最后一个 child 节点
+
+    DtNode **all = &tree.nodes;
+    cursor = 0;
+    int offset = -1, depth = -1;
+
+    // 遍历 node，按照深度优先遍历，传入当前 offset，返回的 offset 是下一个 node token 位置
+    while ((offset = fdt_next_node(owned_blob, offset, &depth)) >= 0) {
+        if (depth < 0)  // 深度信息回到 -1，遍历完毕所有节点
+            break;
+        
+        // 限制树的大小
+        if ((unsigned)depth >= DT_DEPTH_LIMIT)
+            return DEV_ENOSPC;
+
+        // 第一次 dry == true，只计算空间
+        DtNode *node = reserve(sizeof(*node), dry);
+        if (!node)
+            return DEV_ENOSPC;
+
+        // 把 node 组织为树
+        if (!dry) {
+            node->name = fdt_get_name(owned_blob, offset, 0);
+            if (!node->name)
+                return DEV_EINVAL;
+
+            // depth >= 1 才有父节点
+            if (depth) {
+                // 记录当前 node 的父节点
+                node->parent = parents[depth - 1];
+
+                // 世子之争
+                // 有兄弟节点，记录当前 node 的兄弟节点
+                if (last_child[depth - 1])
+                    last_child[depth - 1]->sibling = node;
+                else 
+                // 父节点没有 child 节点，当前 node 作为 父节点的 child 节点
+                    node->parent->child = node;
+
+                // 当前 node 作为 父节点的 last_child 节点
+                last_child[depth - 1] = node;
+            }
+            // 0 depth为根节点
+            else if(depth == 0)
+                tree.root = node;
+
+            // 因为是深度优先遍历，当前 node 作为当前深度分支当前 depth 的父节点
+            parents[depth]    = node;
+            last_child[depth] = 0;
+
+            *all = node;        
+             all = &node->next;
+            ++tree.node_count;
+        }
+```
+
+**然后遍历当前 node 的 property，形成链表：**
+
+``` c
+        // 把当前 node 的 property 组织成链表
+        DtProperty **last = dry ? 0 : &node->properties;
+        int prop;
+        fdt_for_each_property_offset(prop, owned_blob, offset) {
+            DtProperty *property = reserve(sizeof(*property), dry);
+            // 分配当前 property 的内存
+            if (!property)
+                return DEV_ENOSPC;
+            // 填写内存
+            if (!dry) {
+                // 依据 offset 获取 property 的 name、value、len
+                int len;
+                property->value  = fdt_getprop_by_offset(owned_blob, prop, &property->name, &len);
+                property->length = len;
+
+                // 遍历当前 node 的 property 链表，禁止同名
+                for (DtProperty *q = node->properties; q; q = q->next){
+                    if (!strcmp(q->name, property->name))
+                        return DEV_EEXIST;
+                }
+                // 把 property 插入当前链表
+                *last = property;
+                 last = &property->next;
+
+                ++tree.property_count;
+            }
+        }
+        if (prop != -FDT_ERR_NOTFOUND)
+            return DEV_EINVAL;
+    }
+
+    return offset < 0 && offset != -FDT_ERR_NOTFOUND ? DEV_EINVAL : 0;
+}
+```
+
+### 依据`offest`遍历 Node
+
+#### `fdt_next_node()`：依据`offest`找到下一个 Node Token
+
+检查当前 `offset` 是否指向 `FDT_BEGIN_NODE` 并 **返回下一个 token 的 `offset`**：
+
+```c
+int fdt_next_node(const void *fdt, int offset, int *depth)
+{
+	int nextoffset = 0;	
+	uint32_t tag;
+
+	// 检查当前 offset 是否指向 FDT_BEGIN_NODE 并 获取下一个 token 的 offset
+	if (offset >= 0)
+		if ((nextoffset = fdt_check_node_token_and_next(fdt, offset)) < 0)
+			return nextoffset;
+```
+
+**用`do-while`循环一直找到 `FDT_BEGIN_NODE`  token**：
+
+``` c
+	do {
+		// 依据 nextoffset 获取 下一个 token
+		offset = nextoffset;
+		token    = fdt_next_token(fdt, offset, &nextoffset);
+
+		switch (token) {
+		case FDT_PROP:
+		case FDT_NOP:
+			break;
+		
+		// 下一个 token 是新节点的开始，depth++
+		case FDT_BEGIN_NODE:
+			if (depth)
+				(*depth)++;
+			break;
+		
+		// 下一个 token 是一个节点的结束，depth--
+		case FDT_END_NODE:
+			if (depth && ((--(*depth)) < 0))
+				return nextoffset;
+			break;
+		
+		// 下一个 token 是设备树结束
+		case FDT_END:
+			if ((nextoffset >= 0) || ((nextoffset == -FDT_ERR_TRUNCATED) && !depth))
+				return -FDT_ERR_NOTFOUND;
+			else
+				return nextoffset;
+		}
+	} while (tag != FDT_BEGIN_NODE); // 一直找到 FDT_BEGIN_NODE 的 token
+
+	return offset;
+}
+```
+
+#### `fdt_next_token()`：依据`offest`找到下一个 token
+
+检查偏移合法性、对齐：
+
+``` c
+uint32_t fdt_next_tag(const void *fdt, int cur_offset, int *next_offset)
+{
+	const fdt32_t *tagp, *lenp;
+	uint32_t tag, len;
+	int offset = cur_offset;
+	const char *p;
+
+	*next_offset = -FDT_ERR_TRUNCATED;
+	// 检查偏移合法性、对齐
+	if (cur_offset < 0 || cur_offset % FDT_TAGSIZE) {
+		*next_offset = -FDT_ERR_BADOFFSET;
+		return FDT_END;
+	}
+```
+
+依据 `offset` 获取当前 token：
+
+``` c++
+	// 依据 offset 获取当前 tag
+	tagp = fdt_offset_ptr(fdt, offset, FDT_TAGSIZE);
+	if (!tagp)
+		return FDT_END;
+	tag = fdt32_to_cpu(*tagp);	// // 转换到小端序
+
+	// 移动 offset 到新位置
+	offset += FDT_TAGSIZE;
+	*next_offset = -FDT_ERR_BADSTRUCTURE;
+```
+
+依据当前 token 的类型来选择应该如何移动 `offset`：
+
+``` c
+	switch (tag) {
+	// 是节点开始 tag，next_offset 需要跳过 字符串 
+	case FDT_BEGIN_NODE:
+		// FDT_BEGIN_NODE 之后跟随的是以`/0`结尾的字符串，循环读取跳过这个字符串
+		do {
+			p = fdt_offset_ptr(fdt, offset, 1);
+			offset++;
+		} while (p && (*p != '\0'));
+
+		// 未找到终止符，发生越界(p == NULL)
+		if (!p)
+			return FDT_END; 
+		break;
+
+	// 是节点属性 tag：next_offset 需要跳过 len、nameoff、data 
+	case FDT_PROP:
+		lenp = fdt_offset_ptr(fdt, offset, sizeof(fdt32_t));
+		// 检查长度字段是否完整。
+		if (!lenp)
+			return FDT_END;
+		len = fdt32_to_cpu(*lenp);
+		
+		// 跳过 len、nameoff、data 
+		offset += sizeof(struct fdt_property) - FDT_TAGSIZE + len;
+
+		// v16 之前的属性值可能需要额外对齐。
+		if (fdt_version(fdt) < 0x10 && len >= 8 && ((offset - len) % 8) != 0) {
+			if (offset > INT_MAX - 4)
+				return FDT_END;
+			offset += 4;
+		}
+		break;
+	
+	// 整棵设备树结束 tag，不用跳过了，前面 offset 已经 + 1 了 
+	case FDT_END:
+	// 节点结束 tag
+	case FDT_END_NODE:
+	// 空操作 tag
+	case FDT_NOP:
+		break;
+
+	default:
+		return FDT_END;
+	}
+
+	offset = FDT_TAGALIGN(offset);
+	*next_offset = offset;
+	return tag;
+}
+```
+
+### `offset`辅助函数
+
+#### `fdt_check_node_token()`：检查`offest`对应的`token`是否为节点开始
+
+``` c++
+int fdt_check_node_token_and_next(const void *fdt, int offset)
+{
+	if ((offset < 0) || (offset % FDT_TAGSIZE)||
+	  	(fdt_next_token(fdt, offset, &offset) != FDT_BEGIN_NODE))
+		return -FDT_ERR_BADOFFSET;
+
+	return offset;
+}
+```
+
+#### `fdt_check_prop_token()`：检查`offest`对应的`token`是否为属性开始
+
+``` c
+int fdt_check_prop_token_and_next(const void *fdt, int offset)
+{
+	if ((offset < 0) || (offset % FDT_TAGSIZE) ||
+	 	(fdt_next_token(fdt, offset, &offset) != FDT_PROP))
+		return -FDT_ERR_BADOFFSET;
+
+	return offset;
+}
+```
+
+#### `fdt_offset_ptr()`：将在结构块中的`offset`转换为 DTB 中的`offset`
+
+``` c
+const void *fdt_offset_ptr(const void *fdt, int offset, unsigned int len)
+{
+	// // 转换得到在 DTB 中的字节偏移
+	unsigned int absoffset = offset + fdt_off_dt_struct(fdt);
+
+	if (offset < 0 || (absoffset + len) > fdt_totalsize(fdt))
+		return NULL;
+
+	return (const char *)fdt + absoffset;
+}
+```
+
+## `Node`属性查询与类型化读取接口
+
+> **驱动程序不应该直接操作 DTB 中的原始字节，而应该通过统一的接口，按照属性的数据类型读取配置。**
+
+<img src="./assets/设备树查询接口.png" alt="设备树查询接口" style="zoom:67%;" />
+
+### `dt_property()`：只负责找到`DtProperty`
+
+**每个节点的属性通过单向链表组织。**因此通过单项链表遍历`property`，然后**调用`strcmp()`对比**就可以。
+
+``` c
+const DtProperty *dt_property(const DtNode *n, const char *name)
+{
+    if (!n || !name)
+        return 0;
+
+    for (DtProperty *p = n->properties; p; p = p->next)
+        if (!strcmp(p->name, name))
+            return p;
+
+    return 0;
+}
+```
+
+### `read_big_endian()`：按照大端序读取
+
+``` c++
+// 按大端序读取 32 位整数
+static u32 read_big_endian(const void *p)
+{
+    const u8 *b = p;
+    return ((u32)b[0] << 24) | ((u32)b[1] << 16) | ((u32)b[2] << 8) | b[3];
+}
+```
+
+### `dt_read_u32_array()`：读取 32 位整数数组指定索引
+
+``` c
+int dt_read_u32_array(const DtNode *n, const char *name, unsigned index, u32 *out)	// index 为 数组下标
+{
+    // 先找到 DtProperty 指针
+    const DtProperty *p = dt_property(n, name);
+
+    if (!out) return DEV_EINVAL;
+    if (!p)   return DEV_ENODEV;
+    
+    if (p->length % 4 || index >= p->length / 4)
+        return DEV_EINVAL;
+	
+    // 按照大端序读取
+    *out = read_big_endian( (const u8 *)p->value + index * 4 );
+    return 0;
+}
+```
+
+### `dt_read_u32()`：读取一个 32 位整数
+
+``` c++
+// 读取 u32 属性值
+int dt_read_u32(const DtNode *n, const char *name, u32 *out)
+{
+    const DtProperty *p = dt_property(n, name);
+    if (p && p->length != 4)
+        return DEV_EINVAL;
+    return dt_read_u32_array(n, name, 0, out);
+}
+```
+
+### `dt_string_at()`：读取字符串数组中指定索引
+
+```
+uart@10000000 {
+    compatible = "vendor,uart-v2", "ns16550a";
+    status = "okay";
+};
+```
+
+注意，`compatible` 实际上是一个字符串列表，而不是一个普通字符串。它在 DTB 中的存储形式是：
+
+```
+vendor,uart-v2\0ns16550a\0
+```
+
+也就是**多个以 `\0` 结尾的字符串连续存放**。这也是为什么需要 `dt_string_at()`：它允许根据下标读取字符串列表中的指定元素。因此本质就是**遍历字符串数组**：
+
+``` c++
+// 读取字符串数组指定索引的属性值
+int dt_string_at(const DtNode *n, const char *name, unsigned index, const char **out)
+{
+    // 获取 property
+    const DtProperty *p = dt_property(n, name);
+    if (!out) return DEV_EINVAL;
+    if (!p)   return DEV_ENODEV;
+
+    // 属性长度不能为 0 且 属性最后一个字节必须为 \0
+    if (!p->length || ((const char *)p->value)[p->length - 1])
+        return DEV_EINVAL;
+
+    unsigned pos = 0;   // 当前正在解析的 byte 位置
+    unsigned i   = 0;   // 当前正在解析的string 下标
+    
+    /* 逐 byte 遍历 */
+    while (pos < p->length) {
+        // 获取当前字节位置的字符
+        const char *s = (const char *)p->value + pos;
+        // 获取当前字符串的长度（遍历到 `/0`）
+        unsigned len  = 0;
+        while (pos + len < p->length && s[len])
+            ++len;
+        if (pos + len == p->length || !len) return DEV_EINVAL;
+
+        // 如果当前字符串下标等于目标下标，则返回该字符串的指针
+        if (i++ == index) {
+            *out = s;
+            return 0;
+        }
+        // 不是则继续遍历
+        pos += len + 1;
+    }
+    return DEV_ENODEV;
+}
+```
+
+### `dt_read_string()`：读取第 0 个字符串
+
+``` c++
+int dt_read_string(const DtNode *n, const char *name,
+                   const char **out)
+{
+    return dt_string_at(n, name, 0, out);
+}
+```
+
+### `dt_read_bool()`：读取布尔值
+
+``` c++
+bool dt_read_bool(const DtNode *n, const char *name)
+{
+    return dt_property(n, name) != 0;
+}
+```
+
+
+
+## 加载设备树
+
+### `dt_load()`：加载设备树
+
+#### 首先检查设备树大小并拷贝
+
+Linux 在 `populate_properties()` 中确实采用了这种设计：新建属性结构体，但属性名称及属性值通常直接引用原始 DTB 中的数据，而不是重新复制一遍
+
+``` c++
+/* 加载并保存 DTB，然后展开为可查询的节点树。 */
+int dt_load(const void *blob, size_t bytes)
+{
+    memset(&tree, 0, sizeof(tree));
+    if (!blob || bytes < sizeof(struct fdt_header))
+        return DEV_EINVAL;
+
+    // 从 fdt_header 中获取设备树的总字节数，进行检查 (相当于通过字节偏移量读取 fdt_header.totalsize，并将其转换为 CPU 本机字节序。)
+    u32 total = read_be((const u8 *)blob + 4);
+    if (total > DT_BLOB_LIMIT)
+        return DEV_ENOSPC;
+    if (total < sizeof(struct fdt_header) || total > bytes)
+        return DEV_EINVAL;
+	
+    // 拷贝到 owned_blob
+    memcpy(owned_blob, blob, total);
+```
+
+#### `fdt_check_full()`：检查`FDT Header`
+
+``` c++
+    // 检查设备树的完整性
+    if (fdt_check_full(owned_blob, total))
+        return DEV_EINVAL;
+```
+
+#### `unflatten()`：第一次展开：计算内存需求
+
+第一次遍历整个 DTB，不实际构建节点树，仅模拟内存分配，计算以下内容需要占用的内存：
+
+- `DtNode` 节点结构体。
+- `DtProperty` 属性结构体。
+- 其他需要独立保存的数据。
+- 内存对齐产生的填充空间（Padding）。
+
+最终通过 `cursor` 得到总内存需求。
+
+``` c++
+    // 进行两次展开，第一次计算所需空间，第二次实际展开
+    int error = unflatten(true);
+    if (error)
+        return error;
+    size_t needed = cursor;
+```
+
+#### `unflatten()`：第二次展开：实际构建节点树
+
+``` c++
+    const u64 sentinel = 0xdeadbeefdeadbeefULL;				// 哨兵机制，检测内存越界
+    memcpy(arena + needed, &sentinel, sizeof(sentinel));
+    error = unflatten(false);
+
+    u64 actual;
+    memcpy(&actual, arena + needed, sizeof(actual));
+    if (error || cursor != needed || actual != sentinel)
+        goto fail;
+    tree.blob_bytes  = total;
+    tree.arena_bytes = needed;
+```
+
+#### **解析 phandle**
+
+``` c++
+    for (DtNode *n = tree.nodes; n; n = n->next) {
+        const DtProperty *a = dt_property(n, "phandle"), *b = dt_property(n, "linux,phandle");
+        if ((a && a->length != 4) || (b && b->length != 4)) goto invalid;
+        if (a || b) {
+            n->phandle = read_be((a ? a : b)->value);
+            if (!n->phandle || n->phandle == 0xffffffffU || (a && b && n->phandle != read_be(b->value))) goto invalid;
+            for (DtNode *p = tree.nodes; p != n; p = p->next)
+                if (p->phandle == n->phandle) goto invalid;
+        }
+    }
+    return 0;
+invalid: error = DEV_EINVAL;
+fail:
+    memset(&tree, 0, sizeof(tree));
+    return error ? error : DEV_EIO;
+}
+```
+
+# I/O 设备管理
+
+## 设备驱动匹配
+
+
 
 
 ## RISC-V 架构中的中断
@@ -8892,547 +9135,6 @@ static long uart_read(Device *dev, void *buf, size_t len)
 
 每次非零读取最多一个字节；无字节则在 WaitQueue 阻塞，唤醒后重查条件。两实例各有 256 字节 buffer、读写位置、计数、丢弃计数和等待队列。读取必须在运行线程、无持有资源时调用，支持退出取消并恢复进入时的 SIE。TX 使用 THRE 轮询，公共设备写原样发送 NUL/0xff/LF，不主动让出 CPU。
 
-## `virt_blk`磁盘驱动
-
-> VirtIO 不是一块磁盘，而是一套虚拟设备通信规范。 内核通过这套规范向 QEMU 提交磁盘读写请求，QEMU 再把请求转换为对宿主机磁盘镜像 `fs.img` 的读写操作。
-
-<img src="./assets/virtIO模型.png" alt="virtIO模型" style="zoom:67%;" />
-
-这四者的关系是：**VirtIO 规定通信规则，VirtIO-MMIO 提供控制接口，VirtIO-blk 规定磁盘操作，`fs.img` 则存放实际数据。**
-
-### QEMU 创建 `virt_IO`设备
-
-#### 分配中断号与地址
-
-分配连接在 PLIC 中的中断号，以及通过 MMIO 映射在地址总线上的地址：
-
-``` c
-enum {
-    QUARD_STAR_VIRTIO0_IRQ = 1,
-    
-    QUARD_STAR_UART0_IRQ = 10,  //定义了串口中断号为10
-    QUARD_STAR_UART1_IRQ = 11,
-    QUARD_STAR_UART2_IRQ = 12,
-    QUARD_STAR_RTC_IRQ   = 13,
-};
-
-static const MemMapEntry quard_star_memmap[] = {
-    [QUARD_STAR_MROM]  = {        0x0,        0x8000 },   
-    [QUARD_STAR_SRAM]  = {     0x8000,        0x8000 },
-    [QUARD_STAR_CLINT] = { 0x02000000,       0x10000 },
-    [QUARD_STAR_PLIC]  = { 0x0c000000,      0x210000 },
-    [QUARD_STAR_UART0] = { 0x10000000,        0x1000 },
-    [QUARD_STAR_UART1] = { 0x10001000,        0x1000 },
-    [QUARD_STAR_UART2] = { 0x10002000,        0x1000 },
-    [QUARD_STAR_RTC]   = { 0x10003000,        0x1000 },
-    
-    // 在 0x10100000 创建一块 4kb 的 virtIO MMIO 寄存器
-    [QUARD_STAR_VIRTIO0] = { 0x10100000,      0x1000 },
-    
-    [QUARD_STAR_FLASH] = { 0x20000000,     0x2000000 },   
-    [QUARD_STAR_DRAM]  = { 0x80000000,    0x40000000 },   
-};
-```
-
-#### 初始化并连接 PLIC
-
-``` c
-/* 创建 virtio-mmio: 挂到 PLIC 的 QUARD_STAR_VIRTIO0_IRQ, 供 -device virtio-blk-device 使用 */
-static void quard_star_virtio_mmio_create(MachineState *machine)
-{
-    QuardStarState *s = RISCV_VIRT_MACHINE(machine);
-    sysbus_create_simple("virtio-mmio",
-        quard_star_memmap[QUARD_STAR_VIRTIO0].base,
-        qdev_get_gpio_in(DEVICE(s->plic[0]), QUARD_STAR_VIRTIO0_IRQ));
-}
-
-```
-
-### 把`fs.img`挂载到虚拟块设备
-
-在启动脚本中把`fs.img`挂载到虚拟块设备：
-
-``` shell
--drive file=$SHELL_FOLDER/output/disk/fs.img,if=none,format=raw,id=x0 \
--device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 \
-```
-
-`x0`是磁盘后端标识，`virtio-blk-device`把这个后端接到刚才的 MMIO 总线上，最终内核读写的扇区对应宿主机`fs.img`中的数据。这段配置可以分成两部分理解：
-
-- `virtio-mmio`：为设备提供 MMIO 寄存器和中断接口。
-- `virtio-blk-device`：把一个块设备连接到该接口，并将 `x0` 对应的磁盘后端关联到 `fs.img`。
-
-因此，`0x10100000` 并不是磁盘数据存放的地址，而是驱动控制虚拟磁盘的入口。 你的内核通过这里配置设备、提交请求；磁盘数据则主要通过内存中的缓冲区传输。
-
-### 内核地址空间映射寄存器
-
-`os_main`中的顺序是：
-
-```c
-void os_main(reg_t hart, reg_t dtb)
-{
-   intr_off();
-   printk("hello timer os!\n");
-
-   reg_t boot_start = r_mtime();
-   int board_error = board_prepare(hart, dtb);
-   if (board_error) { printk("board prepare failed: %d\n", board_error); panic("board preparation failed"); }
-
-   // 内存分配器初始化
-   frame_alloctor_init();
-   
-   //初始化内存
-   kvminit();
-
-   // 软件同步状态不依赖设备；设备在页表和 trap 就绪后初始化。
-   fs_sync_init();
-   binit();
-
-   //初始化进程控制块
-   procinit();
-
-   //映射内核
-   kvminithart();
-
-   //trap初始化
-   set_kernel_trap_entry();
-   timer_init();
-   device_init();
-   printk("BOOT_READY dt=%d ticks=%ld timebase=10000000\n", TIMEROS_DEVICE_TREE, (long)(r_mtime()-boot_start));
-
-#ifdef TIMEROS_SCHED_SELFTEST
-   selftest_boot(); /* Separate firmware; each suite chooses its disk fixtures. */
-#endif
-
-   // 设备中断就绪后再执行磁盘 I/O。
-   fs_init();
-   load_initproc();
-   app_init();
-
-   run_first_task();
-
-}
-```
-
-各步骤的依赖关系是：
-
-1. `fs_init()` 挂载文件系统，此时才真正读取磁盘。
-
-2. 从磁盘读取 `initproc`进程，建立第一个用户线程。 `fs_init()` 放在 `device_init()` 之后，是因为它读取超级块时会同步等待磁盘中断。
-
-开启分页后，kvmmake 按 board_resources 的统一快照映射全部设备（以下为 address.c 的循环节选）：
-
-```c
-for (unsigned i = 0; i < board_device_count; ++i) {
-    const BoardResource *r = &board_resources[i];
-    PageTable_map(&pt, virt_addr_from_size_t(r->base), phys_addr_from_size_t(r->base),
-                  r->size, PTE_R | PTE_W);
-}
-```
-
-PLIC 单独使用 board_plic 的范围映射。RAM 的恒等映射使当前驱动缓冲区指针与物理地址数值相同；移植到非恒等映射时必须转换，不能照搬这个假设。
-
-<img src="./assets/磁盘控制通道.png" alt="磁盘控制通道" style="zoom:80%;" />
-
-### MMIO 控制，内存传数据
-
-MMIO 寄存器用于初始化队列、通知和确认中断；描述符、avail/used 和真正的请求数据位于 RAM。驱动交给设备的是物理地址：这里依赖 RAM 恒等映射。当前驱动要求 MMIO version=1（legacy）、device id=2、vendor=QEMU；头文件某些旧注释写 should be 2，与实际检查不同。该实现不支持直接替换成仅 modern version=2 的设备。
-
-本项目 QEMU 的 hw/virtio/virtio-mmio.c 将 force-legacy 默认设为 true，测试辅助脚本还显式传入 -global virtio-mmio.force-legacy=true。
-
-规范参考：[VirtIO 1.2，含 legacy MMIO 与块设备协议](https://docs.oasis-open.org/virtio/virtio/v1.2/virtio-v1.2.html)。
-
-### 虚拟队列
-
-Virtqueue（虚拟队列）是 VirtIO 驱动和设备之间交换请求与完成信息的核心机制。它主要由三个部分构成：
-
-<img src="./assets/虚拟队列组成.png" alt="虚拟队列组成" style="zoom:67%;" />
-
-通过描述符链组织一个完整的磁盘请求。
-
-> **描述符表存放任务说明书，可用环是待办列表，已用环是完成列表**。
-
-#### 描述符：告诉设备去哪里读写内存
-
-##### `virtq_desc`
-
-``` c
-// a single descriptor, from the spec.
-struct virtq_desc {
-	u64 addr;	// 设备访问的内存地址
-	u32 len;	// 这段内存的字节数
-	u16 flags;	// 是否连接下一段、是读取还是写入
-	u16 next;	// 下一条描述符在描述符表中的索引
-};
-```
-
-其中，`next` 让多个描述符组成一条链。比如一次磁盘读请求涉及请求头、512 字节数据区和状态字节，就可以使用三条描述符串起来。两个`flag`为：
-
-``` c
-#define VRING_DESC_F_NEXT 1  // chained with another descriptor
-#define VRING_DESC_F_WRITE 2 // device writes (vs read)
-```
-
-这里`VRING_DESC_F_WRITE`**以设备为主体**，置位表示磁盘设备向内存写数据（读取磁盘数据）；不置位标识磁盘向内存读数据（内存向磁盘设备写数据）；因此，读取磁盘时，数据描述符反而需要设置 `VRING_DESC_F_WRITE`。
-
-##### 一次磁盘请求为什么需要三个描述符？
-
-当前的驱动将一次块设备请求组织为三个部分：
-
-<img src="./assets/三次描述符.png" alt="三次描述符" style="zoom: 80%;" />
-
-对应的请求头是：
-
-``` c
-struct virtio_blk_req {
-    u32 type; // VIRTIO_BLK_T_IN=0：读磁盘；VIRTIO_BLK_T_OUT=1：写磁盘
-    u32 reserved;
-    u64 sector;		// 起始扇区号。当前文件系统块大小、块缓存大小和 VirtIO 扇区大小均为 512 字节，因此磁盘块号可以直接作为扇区号使用。
-};
-```
-
-#### 可用环：只传递描述符索引
-
-可用环：
-
-``` c
-// the (entire) avail ring, from the spec.
-struct virtq_avail {
-	u16 flags; 		// always zero
-	u16 idx; 		// idx 是持续递增的计数器
-	u16 ring[NUM];  // 存放的是描述符索引，不是描述符本身。
-	u16 unused;
-};
-```
-
-假设描述符表中有一条请求链，链头的索引为 `3`。驱动会把 `3` 放入可用环：
-
-``` c
-disk.avail->ring[disk.avail->idx % NUM] = 3;
-disk.avail->idx++;
-```
-
-这里有两个容易混淆的概念：
-
-- `ring[]` 中存放的是描述符索引，不是磁盘数据，也不是描述符本身。
-- `idx` 是持续递增的计数器，而不是简单地在 `0` 到 `NUM-1` 之间循环。例如，队列大小 `NUM = 8` 时，第 9 次发布请求对应的环形数组位置是 `8 % 8 = 0`，但计数器仍然继续递增。
-
-设备处理完请求后，也会在已用环中写入对应的描述符链头索引，并更新 `used.idx`。驱动据此知道有哪些请求已经完成。
-
-#### 已用环：只传递描述符索引
-
-已用环：
-
-``` c
-struct virtq_used {
-	u16 flags; 	// always zero
-	u16 idx; 	// device increments when it adds a ring[] entry
-	struct virtq_used_elem ring[NUM];
-};
-```
-
-### `struct disk`：磁盘对象
-
-#### 静态磁盘对象
-
-以下为 `os/src/virtio_disk.c` 的静态状态定义节选，保留源码注释。当前只有一个设备实例、queue 0 和一个在途请求；不是所有 8 个描述符都可并发提交。
-
-```c
-static struct disk
-{
-    // 这两页内存用于存放 (descriptors, avail,used） 这三个队列
-    // 没有像xv6使用kalloc来分配两页连续内存
-    // 这两页内存被分成了三个部分即：(descriptors, avail,used）
-
-    char pages[2 * PAGE_SIZE];
-
-    // 总共有 NUM 个descriptor，
-    struct virtq_desc *desc;
-
-
-    struct virtq_avail *avail;
-
-    struct virtq_used *used;
-
-    char free[NUM];
-    reg_t base;
-    bool pending;
-    void *data;
-
-    SleepMutex submit_lock;
-    WaitQueue complete_wait;
-    int active_head; /* -1 until a request is prepared, cleared after reclaim. */
-#ifdef TIMEROS_SCHED_SELFTEST
-    unsigned submissions, completions;
-#endif
-    u16 used_idx; 
-
-    struct {
-		void *data;
-		char status;
-	} info[NUM]; 
-
-    struct virtio_blk_req ops[NUM];
-}__attribute__((aligned(PAGE_SIZE))) disk;
-```
-
-#### `virtio_disk_init()`：初始化磁盘对象
-
-源码：`quard-star/os/src/virtio_disk.c`，以下为 `virtio_disk_init()` 的完整函数；依赖的类型、宏及其他函数见原文件。
-
-```c
-static int virtio_disk_init(Device *dev)
-{
-
-    assert(!intr_get() && !scheduler_is_started());
-    memset(&disk, 0, sizeof(disk));
-    mutex_init(&disk.submit_lock);
-    wait_queue_init(&disk.complete_wait);
-    disk.active_head = -1;
-    disk.base = dev->resource->base;
-    dev->private = &disk;
-    if (dev->resource->instance || dev->resource->size < 0x108) return DEV_EINVAL;
-    u32 status = 0;
-
-    // 做一些检查操作，判断MMIO相关寄存器没有问题
-    if(*VTMO_REG(VIRTIO_MMIO_MAGIC_VALUE) != 0x74726976 || 
-       *VTMO_REG(VIRTIO_MMIO_VERSION) != 1 ||
-       *VTMO_REG(VIRTIO_MMIO_DEVICE_ID) != 2 ||
-       *VTMO_REG(VIRTIO_MMIO_VENDOR_ID) != 0x554d4551){
-        return DEV_ENODEV;
-    }
-
-    // 第1步 重置设备
-    *VTMO_REG(VIRTIO_MMIO_STATUS) = status;
-
-    // 第2步 设置 Satus 寄存器第0位 os识别到设备
-    status |= VIRTIO_CONFIG_S_ACKNOWLEDGE;
-	*VTMO_REG(VIRTIO_MMIO_STATUS) = status;
-
-    // 第3步 设置 Satus 寄存器第1位 os知道如何驱动设备
-	status |= VIRTIO_CONFIG_S_DRIVER;
-	*VTMO_REG(VIRTIO_MMIO_STATUS) = status;
-
-    // 第4步 协商 feature
-    u64 features = *VTMO_REG(VIRTIO_MMIO_DEVICE_FEATURES);
-    features &= ~(1 << VIRTIO_BLK_F_RO);         
-	features &= ~(1 << VIRTIO_BLK_F_SCSI);      
-	features &= ~(1 << VIRTIO_BLK_F_CONFIG_WCE);
-	features &= ~(1 << VIRTIO_BLK_F_MQ);
-	features &= ~(1 << VIRTIO_F_ANY_LAYOUT);
-	features &= ~(1 << VIRTIO_RING_F_EVENT_IDX);
-	features &= ~(1 << VIRTIO_RING_F_INDIRECT_DESC);
-    *VTMO_REG(VIRTIO_MMIO_DRIVER_FEATURES) = features;
-
-    // 第5步 协商完成
-    status |= VIRTIO_CONFIG_S_FEATURES_OK;
-    *VTMO_REG(VIRTIO_MMIO_STATUS) = status;
-
-    *VTMO_REG(VIRTIO_MMIO_GUEST_PAGE_SIZE) = PAGE_SIZE;
-
-    // 第6步 确保FEATURES_OK
-    status = *VTMO_REG(VIRTIO_MMIO_STATUS);
-    if(!(status & VIRTIO_CONFIG_S_FEATURES_OK))
-        return DEV_EIO;
-    
-    // 第7步 initialize queue 0.
-	*VTMO_REG(VIRTIO_MMIO_QUEUE_SEL) = 0;
-
-    // check maximum queue size.
-    u32 max = *VTMO_REG(VIRTIO_MMIO_QUEUE_NUM_MAX);
-    if (max == 0)
-        return DEV_ENODEV;
-    if (max < NUM)
-        return DEV_ENOTSUP;
-    *VTMO_REG(VIRTIO_MMIO_QUEUE_NUM) = NUM;
-    *VTMO_REG(VIRTIO_MMIO_QUEUE_ALIGN) = PAGE_SIZE;
-
-    // desc = pages -- num * virtq_desc
-	// avail = pages + 0x40 -- 2 * uint16, then num * uint16
-	// used = pages + 4096 -- 2 * uint16, then num * vRingUsedElem
-
-	disk.desc = (struct virtq_desc *)disk.pages;
-	disk.avail = (struct virtq_avail *)(disk.pages +
-					    NUM * sizeof(struct virtq_desc));
-	disk.used = (struct virtq_used *)(disk.pages + PAGE_SIZE);
-	*VTMO_REG(VIRTIO_MMIO_QUEUE_PFN) = (u32)((u64)disk.pages / PAGE_SIZE);
-
-	// all NUM descriptors start out unused.
-	for (int i = 0; i < NUM; i++)
-		disk.free[i] = 1;
-    
-
-    /* Capacity is stable during boot (no runtime resize support). */
-    dev->sectors = (u64)*VTMO_REG(VIRTIO_MMIO_CONFIG) |
-                   ((u64)*VTMO_REG(VIRTIO_MMIO_CONFIG + 4) << 32);
-    if (!dev->sectors) return DEV_ENODEV;
-    *VTMO_REG(VIRTIO_MMIO_INTERRUPT_ACK) = *VTMO_REG(VIRTIO_MMIO_INTERRUPT_STATUS) & 3;
-    return 0;
-}
-```
-
-`disk.avail = pages + NUM*sizeof(virtq_desc)`；NUM=8、描述符16字节，所以偏移是 **0x80**，不是源码旧注释的0x40。used 从第二页开始。FEATURES_OK、队列 PFN 和页大小使用当前 legacy 实现；driver.start 在 IRQ 绑定后再置 DRIVER_OK。
-
-### 一次读取磁盘如何发生？
-
-读操作从 `block_device_read(dev, sector, buf)` 到 `virtio_read()`，最终调用 `virtio_disk_rw(..., false)`。下面给出共享读写函数，后续小节说明三个描述符的区别。
-
-源码：`quard-star/os/src/virtio_disk.c`，以下为 `virtio_disk_rw()` 的完整函数；依赖的类型、宏及其他函数见原文件。
-
-```c
-static int virtio_disk_rw(Device *dev, u64 sector, void *data, bool write)
-{
-    assert(!in_hard_interrupt());
-    TaskControlBlock *self = current_thread();
-    assert(self || !scheduler_is_started()); /* NULL in idle is not boot. */
-    assert(!self || self->task_state == Running);
-    assert(dev->private == &disk && data);
-    if (self) mutex_lock(&disk.submit_lock);
-    reg_t saved_sie = irq_save();
-    assert(disk.active_head == -1 && !disk.pending);
-
-    int idx[3];
-    if (alloc3_desc(idx) < 0) panic("virtio disk: no descriptors");
-    struct virtio_blk_req *req = &disk.ops[idx[0]];
-    req->type = write ? VIRTIO_BLK_T_OUT : VIRTIO_BLK_T_IN;
-    req->reserved = 0;
-    req->sector = sector;
-
-    disk.desc[idx[0]].addr = (u64)req;
-    disk.desc[idx[0]].len = sizeof(*req);
-    disk.desc[idx[0]].flags = VRING_DESC_F_NEXT;
-    disk.desc[idx[0]].next = idx[1];
-    disk.desc[idx[1]].addr = (u64)data;
-    disk.desc[idx[1]].len = DEVICE_SECTOR_SIZE;
-    disk.desc[idx[1]].flags = VRING_DESC_F_NEXT |
-        (write ? 0 : VRING_DESC_F_WRITE);
-    disk.desc[idx[1]].next = idx[2];
-    disk.info[idx[0]].status = 0xff;
-    disk.desc[idx[2]].addr = (u64)&disk.info[idx[0]].status;
-    disk.desc[idx[2]].len = 1;
-    disk.desc[idx[2]].flags = VRING_DESC_F_WRITE;
-    disk.desc[idx[2]].next = 0;
-
-    disk.active_head = idx[0];
-    disk.info[idx[0]].data = data;
-    disk.data = data;
-    disk.pending = true;
-    disk.avail->ring[disk.avail->idx % NUM] = idx[0];
-    __sync_synchronize();
-    disk.avail->idx += 1;
-    __sync_synchronize();
-    *VTMO_REG(VIRTIO_MMIO_QUEUE_NOTIFY) = 0;
-#ifdef TIMEROS_SCHED_SELFTEST
-    ++disk.submissions;
-    if (test_disk_submit_action) test_disk_submit_action();
-#endif
-
-    while (disk.pending) {
-        if (self) {
-            sleep_on(&disk.complete_wait);
-        } else {
-            /* No handler can run between this condition check and WFI.
-             * Pending individually enabled IRQs wake WFI even with SIE=0.
-             * Briefly enable SIE afterwards to dispatch the pending IRQ. */
-#ifdef TIMEROS_SCHED_SELFTEST
-            if (test_disk_boot_wait_action) test_disk_boot_wait_action();
-#endif
-            asm volatile("wfi" ::: "memory");
-            intr_on();
-            asm volatile("nop" ::: "memory");
-            intr_off();
-        }
-    }
-    __sync_synchronize();
-    int error = disk.info[idx[0]].status ? DEV_EIO : 0;
-    disk.info[idx[0]].data = 0;
-    disk.data = 0;
-    free_chain(idx[0]);
-    disk.active_head = -1;
-    irq_restore(saved_sie);
-    if (self) mutex_unlock(&disk.submit_lock);
-    return error;
-}
-```
-
-#### 构造请求头
-
-先分配三个空闲描述符；请求头 `type=VIRTIO_BLK_T_IN`（0）、reserved=0、sector 是 512 字节扇区号。请求头描述符只供设备读取，NEXT 指向数据描述符。
-
-#### 构造数据区描述符
-
-读磁盘时，第二项描述符指向调用者的 512 字节缓冲区，flags=NEXT|WRITE；WRITE 表示**设备写内存**。
-
-#### 构造状态区描述符
-
-第三项始终为设备写入的一字节 status，flags=WRITE、不含 NEXT；提交前设为 0xff，完成后 0 表示成功，非零在回收资源后转成 DEV_EIO。
-
-#### 更新`disk`中的信息
-
-先记录 active_head/data/pending，发布 avail ring 的链首索引，经内存屏障后增加 idx，再写 QUEUE_NOTIFY=0。线程路径持提交互斥锁并在完成队列睡眠；启动期无线程则使用 WFI/短暂开中断派发完成。下面是完整 IRQ 完成函数：
-
-源码：`quard-star/os/src/virtio_disk.c`，以下为 `virtio_disk_intr()` 的完整函数；依赖的类型、宏及其他函数见原文件。
-
-```c
-static void virtio_disk_intr(unsigned irq, void *context)
-{
-    Device *dev = context;
-    assert(dev->private == &disk && dev->resource->irq == irq && dev->state == DEVICE_READY);
-    assert(in_hard_interrupt() && !intr_get());
-    *VTMO_REG(VIRTIO_MMIO_INTERRUPT_ACK) =
-        *VTMO_REG(VIRTIO_MMIO_INTERRUPT_STATUS) & 0x3;
-    __sync_synchronize();
-    while (disk.used_idx != disk.used->idx) {
-        __sync_synchronize();
-        /* Do not convert an untrusted 32-bit ID to a signed array index. */
-        u32 id = disk.used->ring[disk.used_idx % NUM].id;
-#ifdef TIMEROS_SCHED_SELFTEST
-        if (test_disk_invalid_id) id = (u32)-1;
-#endif
-        if (id >= NUM || disk.active_head != (int)id || !disk.info[id].data ||
-            disk.info[id].data != disk.data || !disk.pending)
-            panic("virtio_disk_intr status");
-#ifdef TIMEROS_SCHED_SELFTEST
-        if (test_disk_status_error) {
-            disk.info[id].status = 1;
-            test_disk_status_error = false;
-        }
-#endif
-        disk.pending = false;
-        disk.used_idx += 1;
-#ifdef TIMEROS_SCHED_SELFTEST
-        ++disk.completions;
-#endif
-        wake_one(&disk.complete_wait);
-    }
-}
-```
-
-它先 ACK 设备中断，再检查 used 链首 ID、当前请求及数据关联，清 pending 并 wake_one。PLIC complete 仍由公共 IRQ 层执行；最终描述符由被唤醒的提交者释放。非法关联属于内部损坏而 panic。
-
-### 一次写入磁盘如何发生？
-
-写操作经 `block_device_write → virtio_write → virtio_disk_rw(..., true)`，共享同一套提交、等待、完成和回收逻辑，避免另抄一份已过时的函数。
-
-#### 构造请求头
-
-写请求头 type=VIRTIO_BLK_T_OUT（1）；请求头本身仍只读，不设置描述符 WRITE。
-
-#### 构造数据区描述符
-
-写磁盘时，数据描述符 flags=NEXT，**不带 WRITE**，因为设备从内存读取数据。缓冲区必须一直有效到请求返回。
-
-#### 构造状态区描述符
-
-状态描述符仍带 WRITE，由设备报告本次写入结果；status 不等于持久化屏障，当前没有额外 flush/掉电恢复保证。
-
-#### 更新`disk`中的信息
-
-当前 submit_lock 串行化线程请求，完成等待不可取消，先回收三个描述符并解锁，再向上返回错误。缺少超时/重试机制；上层 bio.c 遇普通 I/O 失败会打印设备/扇区/错误码并 panic。FS 锁在外、磁盘锁在内，不能反向加锁。
-
-
-> **本章校对记录（本轮）**：补齐 DT 全链路，统一资源映射、驱动 probe、PLIC/UART/VirtIO 及错误边界。依据：`os/src/dt.c、platform.c、board.c、initcall.c、device.c、irq.c、uart.c、virtio_disk.c`。验证：37个宿主场景和 IRQ_DEBUG=1 的13个 QEMU DT 场景通过，包含真实双串口和磁盘 I/O。
-
 # 封装 printk 函数
 
 ## x86架构实现可变参数
@@ -9445,9 +9147,9 @@ static void virtio_disk_intr(unsigned irq, void *context)
 
 可变参数函数使用 `va_list`、`va_start`、`va_arg`、`va_end`；编译器负责建立寄存器参数的可遍历布局。某次反汇编出现的栈偏移 48 只是该编译器和函数的结果，不能硬编码到打印函数。
 
-<img src="quard-star/寄存器指南.png" alt="寄存器指南" style="zoom: 80%;" />
+<img src="./assets/寄存器指南.png" alt="寄存器指南" style="zoom: 80%;" />
 
-![奇怪的位置](quard-star/奇怪的位置.png)
+![奇怪的位置](./assets/奇怪的位置.png)
 
 以上旧图作为观察示例；当前实现不据图猜 va_list 的内存布局。规则见 [RISC-V psABI 的整数与可变参数调用约定](https://riscv-non-isa.github.io/riscv-elf-psabi-doc/)。
 
@@ -9526,477 +9228,11 @@ void panic(char *s)
 
 > **本章校对记录（本轮）**：去掉手工猜 va_list 栈偏移的实现，改按 stdarg 与当前 printk/printf 解释。依据：`os/src/printk.c、os/lib/printf.c、vsprintf.c、include/timeros/os.h 及 RISC-V psABI`。验证：四组合编译并运行日志/用户输出；未把静态输出缓冲区描述成可重入实现。
 
-# 文件系统
-
-文件最早来自于计算机用户需要把数据持久保存在 **持久存储设备** 上的需求。由于放在内存中的数据在计算机关机或掉电后就会消失，所以应用程序要把内存中需要保存的数据放到 持久存储设备的数据块（比如磁盘的扇区等）中存起来。随着操作系统功能的增强，在操作系统的管理下，应用程序不用理解持久存储设备的硬件细节，而只需对 **文件** 这种持久存储数据的抽象进行读写就可以了，由操作系统中的文件系统和存储设备驱动程序一起来完成繁琐的持久存储设备的管理与读写。所以本章要完成的操作系统的第一个核心目标是： **让应用能够方便地把数据持久保存起来** 。
-
-大家不要被 **持久存储设备** 这个词给吓住了，这就是指计算机远古时代的卡片、纸带、磁鼓、磁带、磁盘、光盘、闪存和固态硬盘等存储介质；不同介质的易失性不同，汞延迟线等不能一概当作掉电持久存储。我们可以把这些设备叫做 **外存** 。在本章之前，我们仅使用一种存储，就是内存（或称 RAM），内存是一种易失性存储。相比内存，外存的读写速度较慢，容量较大。但内存掉电后信息会丢失，而外存在掉电之后并不会丢失数据。因此，将需要持久保存的数据从内存写入到外存，或是从外存读入到内存是应用的一种重要需求。
-
-## 有什么用
-
-磁盘只提供“读取第 100 个块”“写入第 101 个块”这样的操作。它不知道什么是 `filea`，也不知道文件有多长。文件系统在磁盘块之上建立三种关系：
-
-1. **文件名 → 文件编号`inode`**：在目录里找到 `filea` 对应哪个 `inode`。
-2. **文件编号`inode` → 磁盘数据块**：`inode` 记录文件长度，以及内容放在哪些磁盘块。
-3. **磁盘数据块 → 内容**：通过块设备驱动读取实际字节。
-
-``` mermaid
-flowchart LR
-    A["用户程序<br/>open / read / write"] --> B["系统调用<br/>检查用户地址"]
-    B --> C["进程文件描述符表<br/>fd → inode、偏移、权限"]
-    C --> D["easy-fs<br/>目录、inode、位图"]
-    D --> E["块缓存<br/>512 字节块"]
-    E --> F["virtio 磁盘驱动"]
-    F --> G["fs.img"]
-```
-![文件系统](./assets/文件系统.png)
-
-## `sys_open()`系统调用
-
-假设程序执行：
-
-``` c
-int fd = sys_open("filea", FS_RDONLY);
-char buf[14];
-sys_read(fd, buf, 14);
-```
-
-这里涉及五种不同的编号或对象：
-
-| 名称         | 例子        | 它表示什么                           |
-| ------------ | ----------- | ------------------------------------ |
-| 文件名       | `filea`     | 人使用的名字                         |
-| `inode` 编号 | 假设为 12   | 文件系统内部标识一个文件             |
-| 文件内块序号 | 0、1、2…    | 内容在这个文件中的第几个 512 字节块  |
-| 磁盘块号     | 假设为 1080 | 内容实际位于磁盘的哪个块             |
-| `fd`         | 假设为 3    | **当前进程**用来访问已打开文件的编号 |
-
-它们不能互换。尤其是 **`fd` 不是 `inode` 编号**：两个进程都可能有 `fd 3`，却指向不同文件；同一个文件也可以被打开多次，得到不同 fd。
-
-## `EasyFs`：文件系统对象
-
-``` c
-typedef struct {
-    void *ctx;		// read / write 的上下文
-    
-    // 系统调用的函数指针
-    int (*read)(void *ctx, efs_u32 block, unsigned char *dst);
-    int (*write)(void *ctx, efs_u32 block, const unsigned char *src);
-    
-    EfsSuper super;	// 超级块
-    efs_u32 inode_start, data_bitmap_start, data_start;
-} EasyFs;
-```
-
-为什么要使用函数指针？为了让同一份 easy-fs 核心代码运行在两个环境：
-
-- 在宿主机制作镜像时，回调通过 `fseeko`、`fread`、`fwrite` 操作 `fs.img`。
-- 在 quard-star 内核中，回调通过 `bread`、`bwrite` 操作 virtio 磁盘。
-
-这样，镜像工具和内核不会各自维护一套可能不一致的磁盘格式算法。在`os_main`中调用：
-
-```c
-/* 节选 os/src/fs.c：root_fs 为静态对象，fs_init 在设备就绪后调用。 */
-static EasyFs root_fs;
-
-void fs_init(void)
-{
-    fs_lock();
-    root_fs.ctx = 0;
-    root_fs.read = disk_read;
-    root_fs.write = disk_write;
-    if (efs_mount(&root_fs) < 0) panic("invalid easy-fs image");
-    printk("easy-fs mounted: %d blocks\n", root_fs.super.total_blocks);
-    fs_unlock();
-}
-```
-
-## `disk_read`
-
-```c
-static int disk_read(void *ctx, efs_u32 block, unsigned char *dst)
-{
-    (void)ctx;
-    struct buf *b = bread(ROOT_BLOCK_DEVICE, (int)block);
-    memcpy(dst, b->data, EFS_BLOCK_SIZE);
-    brelse(b);
-    return 0;
-}
-```
-
-
-
-## 创建磁盘镜像
-
-```c
-int main(int argc, char **argv)
-{
-    if (argc != 3 && argc != 4) {
-        fprintf(stderr, "usage: %s IMAGE PROGRAM_DIR [--reset]\n", argv[0]);
-        return 2;
-    }
-    int reset = argc == 4 && strcmp(argv[3], "--reset") == 0;
-    if (argc == 4 && !reset) return 2;
-    FILE *file = reset ? fopen(argv[1], "w+b") : fopen(argv[1], "r+b");
-    int fresh = reset;
-    if (!file && !reset && errno == ENOENT) {
-        file = fopen(argv[1], "w+b");
-        fresh = 1;
-    }
-    if (!file) { perror(argv[1]); return 1; }
-    EasyFs fs = {.ctx = file, .read = image_read, .write = image_write};
-    if (fresh) {
-        if (ftruncate(fileno(file), (off_t)IMAGE_BLOCKS * EFS_BLOCK_SIZE) < 0 ||
-            efs_format(&fs, IMAGE_BLOCKS) < 0) {
-            fprintf(stderr, "failed to format %s\n", argv[1]);
-            fclose(file);
-            return 1;
-        }
-    } else if (efs_mount(&fs) < 0) {
-        fprintf(stderr, "%s is not an easy-fs image; use --reset explicitly\n", argv[1]);
-        fclose(file);
-        return 1;
-    }
-    DIR *dir = opendir(argv[2]);
-    if (!dir) { perror(argv[2]); fclose(file); return 1; }
-    struct dirent *entry;
-    int failed = 0;
-    while ((entry = readdir(dir))) {
-        if (entry->d_name[0] == '.') continue;
-        if (copy_program(&fs, argv[2], entry->d_name) < 0) {
-            fprintf(stderr, "failed to import %s\n", entry->d_name);
-            failed = 1;
-            break;
-        }
-    }
-    closedir(dir);
-    if (fflush(file) < 0) failed = 1;
-    fclose(file);
-    return failed;
-}
-```
-
-### 格式化磁盘
-
-```c
-int efs_format(EasyFs *fs, efs_u32 blocks)
-{
-    if (!fs || !fs->read || !fs->write || blocks < 2048) return -1;
-    efs_u32 inode_bitmap = 1, inode_area = 1024;
-    efs_u32 data_total = blocks - 1 - inode_bitmap - inode_area;
-    efs_u32 data_bitmap = (data_total + 4096) / 4097;
-    fs->super = (EfsSuper){EFS_MAGIC, blocks, inode_bitmap, inode_area,
-                           data_bitmap, data_total - data_bitmap};
-    layout(fs);
-    unsigned char zero[EFS_BLOCK_SIZE];
-    bytes_zero(zero, sizeof(zero));
-    for (efs_u32 b = 0; b < fs->data_start; ++b)
-        if (fs->write(fs->ctx, b, zero) < 0) return -1;
-    bytes_copy(zero, &fs->super, sizeof(fs->super));
-    if (fs->write(fs->ctx, 0, zero) < 0 ||
-        bitmap_set(fs, 1, 0, 1) < 0) return -1;
-    EfsDiskInode root;
-    bytes_zero(&root, sizeof(root));
-    root.type = EFS_DIRECTORY;
-    return write_inode(fs, 0, &root);
-}
-```
-
-
-
-## 如何读取磁盘
-
-`fs.img` 是宿主机上的一个文件；QEMU 把它模拟成 quard-star 的磁盘。这次镜像大小为 **32 MiB，共 65,536 个 512 字节块**。布局：
-
-<img src="./assets/磁盘布局.png" alt="磁盘布局" style="zoom:80%;" />
-
-### 超级块
-
-#### `EfsSuper`：整块磁盘的“地图”
-
-``` c
-// os/include/timeros/easyfs.h 
-typedef struct {
-    efs_u32 magic;					// 格式标识
-    efs_u32 total_blocks;			// 文件系统总块数
-    efs_u32 inode_bitmap_blocks;	// inode 位图 占据的块数
-    inode_area_blocks;				// inode 区	 占据的块数
-    efs_u32 data_bitmap_blocks;		// 数据位图	   占据的块数
-    data_area_blocks;				// 数据区		占据的块数
-} EfsSuper;
-```
-
-它占 **24 字节**，放在磁盘的第 0 块开头。
-
-- `magic` 是格式标识。挂载时看到预期值 `0x3b800001`，才认为它可能是 easy-fs。
-- `total_blocks` 是文件系统总块数。
-- 其余四项说明 inode 位图、inode 区、数据位图、数据区各占多少块。
-
-内核启动时看到的只是一长串磁盘块。没有超级块，内核不知道“inode 从哪一块开始”“数据区从哪一块开始”。先读取超级块，再做基本的格式和范围检查。
-
-#### 读取超级块中的信息，保存进`EasyFS`
-
-``` c
-#define EFS_BLOCK_SIZE 512
-
-static void bytes_copy(void *d, const void *s, efs_size n)
-{
-    unsigned char *dst = d;
-    const unsigned char *src = s;
-    for (efs_size i = 0; i < n; ++i) dst[i] = src[i];
-}
-
-static void layout(EasyFs *fs)
-{
-    fs->inode_start		  = 1 + fs->super.inode_bitmap_blocks;
-    fs->data_bitmap_start = fs->inode_start + fs->super.inode_area_blocks;
-    fs->data_start 		  = fs->data_bitmap_start + fs->super.data_bitmap_blocks;
-}
-
-
-// 传入文件系统结构体，读取超级块相关信息
-int efs_mount(EasyFs *fs)
-{
-    // 在栈上创建一个大小为 EFS_BLOCK_SIZE 的字节数组 buf，用来暂存从磁盘读取的一个块。
-    unsigned char buf[EFS_BLOCK_SIZE];
-    // 调用 read 函数 读取超级块到内存中
-    if (!fs || !fs->read || !fs->write || fs->read(fs->ctx, 0, buf) < 0)
-        return -1;
-    // 把超级块的信息复制到文件系统对象中
-    bytes_copy(&fs->super, buf, sizeof(fs->super));
-    
-    // 通过文件系统内存对象的超级块信息
-    EfsSuper *s = &fs->super;
-    // 计算数据区的起始块号：超级块+inode位图块+inode块+数据位图块
-    unsigned long long data_start = 1ULL + s->inode_bitmap_blocks +
-        							s->inode_area_blocks + s->data_bitmap_blocks;
-    if (data_start > 0xffffffffU)
-        return -1;
-    // 计算 inode块、数据位图块、数据块的起始块号（inode位图块号固定为 1）
-    layout(fs);
-    
-    if (s->magic != EFS_MAGIC || s->total_blocks < 8 || !s->inode_bitmap_blocks ||
-        !s->inode_area_blocks || !s->data_bitmap_blocks || !s->data_area_blocks ||
-        fs->data_start >= s->total_blocks ||
-        s->data_area_blocks != s->total_blocks - fs->data_start ||
-        s->inode_area_blocks < (unsigned long long)s->inode_bitmap_blocks * 1024U ||
-        s->data_area_blocks > (unsigned long long)s->data_bitmap_blocks * 4096U)
-        return -1;
-    
-    EfsDiskInode root;
-    if (read_inode(fs, 0, &root) < 0 || root.type != EFS_DIRECTORY) return -1;
-    return 0;
-}
-```
-
-### `EfsDiskInode`：单个文件的“档案卡”
-
-``` c
-// typedef unsigned int efs_u32;
-
-typedef struct {
-    efs_u32 size;
-    efs_u32 direct[28];
-    efs_u32 indirect1, indirect2, type;
-} EfsDiskInode;
-```
-
-它恰好占 **128 字节**，因此一个 512 字节磁盘块可以容纳 4 个 inode。
-
-- `size`：文件当前有多少字节。读取是否到达文件末尾，要看它。
-- `type`：值为 `EFS_FILE` 或 `EFS_DIRECTORY`。
-- `direct[28]`：直接存前 28 个数据块的磁盘块号。
-- `indirect1`：指向一个“装有更多块号”的块。
-- `indirect2`：指向两层块号索引的第一层。
-
-为什么 inode 不存文件名？因为**名字属于目录中的查找关系，内容和长度属于文件本身**。目录负责从名字找到 inode；找到后，读取文件无需再处理名字。
-
-代码还用编译期检查保证它确实是 128 字节。`os/src/easyfs.c` 文件开头的尺寸检查 很重要：磁盘格式按字节固定，若 C 编译器把结构体排成另一个大小，就会读错后续 inode。
-
-### `inode`位图
-
-**位图**可以理解为一排开关：某一位是 0，表示对应位置空闲；变成 1，表示已分配。创建文件要从 inode 位图找空位；文件变大时，要从数据位图找空块。负责查找和修改这些位。
-
-```c
-static int bitmap_set(EasyFs *fs, efs_u32 start, efs_u32 bit, int value)
-{
-    unsigned char buf[EFS_BLOCK_SIZE];
-    efs_u32 block = start + bit / 4096;
-    if (fs->read(fs->ctx, block, buf) < 0) return -1;
-    unsigned char mask = (unsigned char)(1U << (bit % 8));
-    if (value) buf[(bit % 4096) / 8] |= mask;
-    else buf[(bit % 4096) / 8] &= (unsigned char)~mask;
-    return fs->write(fs->ctx, block, buf);
-}
-```
-
-### `inode`
-
-**inode** 是文件的“档案卡”。它**记录文件大小、类型，以及内容块的位置，但不存文件名**。一个 inode 占 128 字节，因此一个 512 字节块可以放 4 个 inode。根目录固定使用 inode 0。
-
-``` c
-```
-
-
-
-目录负责把名字连到 inode：每个目录项占 32 字节，其中 28 字节放名字（最多 27 字节，留一个结尾字节），另 4 字节放 inode 编号。例如 `filea → inode 12`。当前实现只有一个**扁平的根目录**；路径中不能包含 `/`。
-
-代码定义：
-
-``` c
-/* The layout is the on-disk layout of rCore Tutorial v3 easy-fs. */
-#define EFS_BLOCK_SIZE 512
-#define EFS_MAGIC 0x3b800001U
-#define EFS_DIRECT 28
-#define EFS_INDIRECT (EFS_BLOCK_SIZE / 4)
-#define EFS_MAX_DATA_BLOCKS (EFS_DIRECT + EFS_INDIRECT + EFS_INDIRECT * EFS_INDIRECT)
-#define EFS_NAME_MAX 27
-#define EFS_FILE 0
-#define EFS_DIRECTORY 1
-```
-
-### 数据位图
-
-## 文件长度增加时，怎样找到更多磁盘块?
-
-inode 放不下一个大文件的所有块号，所以使用三层寻址方式：
-
-| 文件中的块序号 | 查找方式                         | 可覆盖的内容  |
-| -------------- | -------------------------------- | ------------- |
-| 0～27          | inode 内直接存块号               | 14 KiB        |
-| 28～155        | 通过一个一级间接块查块号         | 再增加 64 KiB |
-| 156 以后       | 通过二级间接块，再找到一级间接块 | 再增加 8 MiB  |
-
-一个间接块有 512 字节，每个块号占 4 字节，所以能存 **128 个块号**。`block_for()` 根据“文件中的第几个块”走相应路径；写入时若对应块尚不存在，就从位图分配。
-
-```c
-static int block_for(EasyFs *fs, EfsDiskInode *inode, efs_u32 index,
-                     int create, efs_u32 *block)
-{
-    if (index >= EFS_MAX_DATA_BLOCKS) return -1;
-    if (index < EFS_DIRECT) {
-        efs_u32 *slot = &inode->direct[index];
-        if (create && !*slot && alloc_data(fs, slot) < 0) return -1;
-        *block = *slot;
-        return *block ? 0 : -1;
-    }
-    index -= EFS_DIRECT;
-    efs_u32 *top = index < EFS_INDIRECT ? &inode->indirect1 : &inode->indirect2;
-    if (index >= EFS_INDIRECT) index -= EFS_INDIRECT;
-    if (create && !*top && alloc_data(fs, top) < 0) return -1;
-    if (!*top) return -1;
-    efs_u32 leaf = *top;
-    if (top == &inode->indirect2) {
-        efs_u32 pos = index / EFS_INDIRECT, child;
-        if (indirect_get(fs, leaf, pos, &child) < 0) return -1;
-        if (create && !child) {
-            if (alloc_data(fs, &child) < 0 || indirect_set(fs, leaf, pos, child) < 0) return -1;
-        }
-        leaf = child;
-        index %= EFS_INDIRECT;
-    }
-    if (!leaf || indirect_get(fs, leaf, index, block) < 0) return -1;
-    if (create && !*block) {
-        if (alloc_data(fs, block) < 0 || indirect_set(fs, leaf, index, *block) < 0) return -1;
-    }
-    return *block ? 0 : -1;
-}
-```
-
-例如一个 14 字节的 `filea` 只需要一个数据块，inode 的 `direct[0]` 指向它。读取时，文件系统根据偏移找到这个块，再只取其中需要的字节。读取到文件末尾返回 0；截断文件时释放其数据块和间接索引块。
-
-```c
-efs_ssize efs_read_at(EasyFs *fs, efs_u32 id, efs_u32 offset, void *dst, efs_size len)
-{
-    EfsDiskInode inode;
-    if (read_inode(fs, id, &inode) < 0) return -1;
-    if (offset >= inode.size) return 0;
-    if (len > inode.size - offset) len = inode.size - offset;
-    unsigned char buf[EFS_BLOCK_SIZE];
-    efs_size done = 0;
-    while (done < len) {
-        efs_u32 pos = offset + done, block;
-        efs_size n = EFS_BLOCK_SIZE - pos % EFS_BLOCK_SIZE;
-        if (n > len - done) n = len - done;
-        if (block_for(fs, &inode, pos / EFS_BLOCK_SIZE, 0, &block) < 0 ||
-            fs->read(fs->ctx, block, buf) < 0) return -1;
-        bytes_copy((unsigned char *)dst + done, buf + pos % EFS_BLOCK_SIZE, n);
-        done += n;
-    }
-    return (efs_ssize)done;
-}
-```
-
-## `open` 返回的 fd 是什么
-
-fd（文件描述符）只是**某个进程手里的编号**，例如 3；它不是磁盘块号，也不是 inode 编号。每个进程有一张 fd 表。0、1、2 预先分别用于标准输入、标准输出、标准错误；打开磁盘文件后，内核找一个空位，并保存一个 `OpenFile` 对象。该对象记录 inode 编号、当前读写偏移、打开权限和引用次数。
-
-``` c
-struct OpenFile {
-    int refs;
-    int kind;
-    efs_u32 inode;
-    efs_u32 offset;
-    unsigned flags;
-};
-```
-
-例如：
-
-``` c
-int main(void)
-{
-    const char message[] = "Hello, world!";
-    char buffer[sizeof(message)] = {0};
-    int fd = sys_open("filea", FS_CREATE | FS_WRONLY);
-    if (fd < 3 || sys_write(fd, message, sizeof(message)) != sizeof(message) ||
-        sys_close(fd) < 0) sys_exit(1);
-    fd = sys_open("filea", FS_RDONLY);
-    if (fd < 3 || sys_read(fd, buffer, sizeof(buffer)) != sizeof(buffer) ||
-        sys_read(fd, buffer, 1) != 0 || sys_close(fd) < 0) sys_exit(2);
-    if (strcmp(buffer, message) != 0) sys_exit(3);
-    printf("file_test passed!\n");
-    sys_exit(0);
-    return 0;
-}
-```
-
-流程是：
-
-1. `sys_open("filea", FS_CREATE | FS_WRONLY)` 进入内核。内核在根目录查找 `filea`；若不存在，就分配 inode 并添加目录项，然后返回 fd。
-2. `sys_write(fd, ...)` 根据 fd 找到 `OpenFile`，再根据 inode 和当前偏移写入数据块。写了多少字节，偏移就前进多少。
-3. `sys_close(fd)` 释放这个进程持有的描述符。**关闭不删除磁盘上的文件。**
-4. 再次以只读方式打开，从偏移 0 读回内容；读到末尾返回 0。
-
-用户程序有自己的地址空间，内核不能把用户传来的指针直接当成内核指针使用。因此系统调用先检查用户地址和读写权限，再**逐页复制**数据；即使缓冲区跨越两个内存页也能处理。
-
-`fork` 后，父子进程的 fd 指向同一个 `OpenFile`，因此共享读写偏移；引用次数保证一方关闭时，另一方仍可使用。进程退出时会关闭剩余描述符。
-
-## 为什么可以保存文件？
-
-以前用户程序被打包进内核，`exec` 按内核里的名字表找程序。这样程序并不是磁盘文件，文件系统也无法承担“保存程序”的工作。现在构建过程先编译用户程序，再由宿主机上的 C 工具把它们写入 `fs.img`。镜像工具 与内核共用 easy-fs 核心代码，只是前者通过宿主机文件读写块，后者通过 virtio 读写块。
-
-启动时内核先初始化磁盘、块缓存和文件系统，再从根目录找到 `initproc`。`exec` 也按名字找文件，检查它是否为有效的 RISC-V ELF，读取程序头，把需要的代码和数据逐页放入进程地址空间，最后切换到新程序入口。
-
-构建时只更新与用户程序同名的文件，其余文件保留，所以运行时写入的 `filea` 在重启后仍可读。`make fs-reset` 才会显式重建并清空镜像；`mkfs.out` 的普通更新模式保留其他文件；`--reset` 才显式重建镜像。
-
-
-## 访问串行化与失败边界
-
-`fs_sync_init()` 在设备 probe 之前初始化同步对象；`fs_init()` 在设备/IRQ 就绪后挂载文件系统。当前一个 SleepMutex 覆盖 easy-fs、块缓存、fd 引用和共享文件偏移。磁盘系统调用持有这把 FS 锁跨越全部 512 字节 bounce-buffer 分段，避免同一次大写入在各段之间与其他调用交错。stdin 等字符等待须先释放 FS 锁。
-
-运行期锁顺序为 FS → 磁盘提交锁。`bread/bwrite/brelse` 要求调用者持 FS 锁，缓存键是 `(dev, blockno)`；`bio.c` 经块设备注册表路由，不直接绑死某个 virtio 函数。进程退出的最终 fd 关闭不可取消；设备层普通扇区错误可返回 DEV_EIO，缓存层仍会打印并 panic。
-
-持久性范围是同一 fs.img 中完成写入后重启可读取；实现没有日志事务、掉电一致性或 flush 协议，不应把正常重启验收等同于断电恢复保证。文件系统格式以 `include/timeros/easyfs.h` 和 `src/easyfs.c` 为准，可用宿主工具测试，历史验收结果见 `test/README.md`，不能当作本次执行结果。
-
-
-> **本章校对记录（本轮）**：核对 easy-fs 格式、镜像更新、fd 共享、FS锁及缓存层失败行为。依据：`os/src/easyfs.c、fs.c、bio.c、os/tools/mkfs.c、test_easyfs.c`。验证：宿主 easy-fs 测试通过；四组合 filetest_simple 输出 file_test passed!。未据此声称掉电恢复。
-
 # 物理内存管理
 
 本章先对比 xv6/rCore 的分配思路，再说明当前 TimerOS。前两者的示例不代表本项目直接使用其锁、所有权或地址常量；项目函数/类型以 `quard-star/os/src/address.c`、`task.c`、`loader.c` 和对应头文件为准。
 
-## XV6 的物理内存管理
+## 链式物理内存管理
 
 以下是 xv6 对比示例，按原函数做了节选和注释，并非 TimerOS 的 kalloc/kfree 实现。参考 [xv6-riscv 的 kalloc.c](https://github.com/mit-pdos/xv6-riscv/blob/riscv/kernel/kalloc.c)。
 
@@ -10081,11 +9317,11 @@ void *kalloc(void){
 }
 ```
 
-## RCore 的物理内存管理
+## 栈式物理内存管理
 
-Rust 算法参照仓库 `examples/rCore-Tutorial-v3/os/src/mm/frame_allocator.rs`，后续 C 代码对应当前 TimerOS 的 address.c/stack.c。Rust FrameTracker 的 Drop 自动归还页，C 移植中需要调用方显式 kfree，不能沿用 Rust 所有权保证。
+> **将`kernelend--PHYSTOP`之间的`freememory`给`FrameAllocator`进行分配。**
 
-**rcore**采用的是**栈式**物理页帧管理策略，**以页为单位**。核心的数据结构如下：
+Rcore采用的是**栈式**物理页帧管理策略，**以页为单位**。核心的数据结构如下：
 
 ``` c
 typedef struct 
@@ -10100,128 +9336,11 @@ typedef struct
 
 因此为了实现这种栈式的管理，我们首先得实现一个栈的数据结构，C++中有`stack`可使用，但C语言中得自己实现。因此当前栈实现在 `os/src/stack.c`，在`timeros` 目录下新建了一个`stack.h`的头文件。
 
-#### 定义栈及操作函数
-
-编写**stack.h**：
-
-```c
-#ifndef TOS_STACK_H__
-#define TOS_STACK_H__
-
-#include <timeros/os.h>
-
-#define MAX_SIZE 10000
-
-typedef struct {
-    u64 data[MAX_SIZE];
-    int top;    // 不能定义成无符号类型，不然会导致 -1 > 0
-} Stack;
-
-void initStack(Stack *stack);
-bool isEmpty(Stack *stack);
-bool isFull(Stack *stack);
-void push(Stack *stack, u64 value);
-u64 pop(Stack *stack);
-u64 top(Stack *stack);
-
-#endif
-```
-
-编写**stack.c**：
-
-```c
-#include <timeros/stack.h>
-
-// 初始化栈
-void initStack(Stack *stack) {
-    stack->top = -1;
-}
-
-// 判断栈是否为空
-bool isEmpty(Stack *stack) {
-    return stack->top == -1;
-}
-
-// 判断栈是否已满
-bool isFull(Stack *stack) {
-    return stack->top == MAX_SIZE - 1;
-}
-
-// 入栈操作
-void push(Stack *stack, u64 value) {
-    if (isFull(stack)) {
-        printk("Stack overflow\n");
-        return;
-    }
-    stack->data[++stack->top] = value;
-}
-
-// 出栈操作
-u64 pop(Stack *stack) {
-    if (isEmpty(stack)) {
-        printk("Stack underflow\n");
-        return -1; // 表示栈为空或操作失败
-    }
-    return stack->data[stack->top--];
-}
-
-// 获取栈顶元素
-u64 top(Stack *stack) {
-    if (isEmpty(stack)) {
-        printk("Stack is empty\n");
-        return -1; // 表示栈为空
-    }
-    return stack->data[stack->top];
-}
-```
-
-#### 定义地址/页及函数
+### 地址 / 页转换
 
 将`PhysAddr、VirtAddr、PhysPageNum、VirtPageNum`全部定义为结构体类型，在`Rcore`中可以为这些结构体实现操作函数，但C语言中没有面向对象的特性，因此在`address.c`中手动实现。
 
 ```c
-#ifndef TOS_ADDRESS_H
-#define TOS_ADDRESS_H
-
-#include <timeros/types.h>
-
-#define PAGE_SIZE 0x1000      // 4kb  一页的大小
-#define PAGE_SIZE_BITS   0xc  // 12   页内偏移地址长度(页号左移 PAGE_SIZE_BITS 后加页内偏移才是地址)
-
-#define PA_WIDTH_SV39 56      //物理地址长度
-#define VA_WIDTH_SV39 39      //虚拟地址长度
-#define PPN_WIDTH_SV39 (PA_WIDTH_SV39 - PAGE_SIZE_BITS)  // 物理页号 44位 [55:12]
-#define VPN_WIDTH_SV39 (VA_WIDTH_SV39 - PAGE_SIZE_BITS)  // 虚拟页号 27位 [38:12]
-
-//内核开始地址
-#define KERNBASE 0x80200000L  
-//物理地址结束地址
-#define PHYSTOP (KERNBASE + 128*1024*1024)
-
-
-// Sv39的最大地址空间 512G
-#define MAXVA (1L << (9 + 9 + 9 + 12 - 1))
-
-//跳板页开始位置
-#define TRAMPOLINE (MAXVA - PAGE_SIZE)
-
-//计算应用内核栈的地址，每个应用的内核栈下都有一个无效的守卫页
-#define KSTACK(p) (TRAMPOLINE - ((p)+1)* 2*PAGE_SIZE)
-
-// Sv39 分页机制
-#define SATP_SV39 (8ULL << 60)
-#define MAKE_SATP(pagetable) (SATP_SV39 | (((u64)pagetable)))
-#define MAKE_PAGETABLE(satp) ( satp & (SATP_SV39 - 1) )
-// 每个线程的 TrapContext 虚拟地址
-#define THREAD_TRAPFRAME(tid) (TRAMPOLINE - ((u64)(tid) + 1) * PAGE_SIZE)
-
-
-#define PGROUNDUP(sz)  (((sz)+PAGE_SIZE-1) & ~(PAGE_SIZE-1))
-#define PGROUNDDOWN(a) (((a)) & ~(PAGE_SIZE-1))
-
-/* 由页表项取出物理地址与标志位 */
-#define PTE2PA(pte) (((pte) >> 10) << 12)
-#define PTE_FLAGS(pte) ((pte) & 0x3FF)
 /* 物理地址 */
 typedef struct {
     uint64_t value; 
@@ -10242,64 +9361,6 @@ typedef struct {
     uint64_t value;
 } VirtPageNum;
 
-
-/* 定义页表项 */
-typedef struct  
-{
-    uint64_t bits;
-}PageTableEntry;
-
-// 定义位掩码常量
-#define PTE_V (1 << 0)   //有效位
-#define PTE_R (1 << 1)   //可读属性
-#define PTE_W (1 << 2)   //可写属性
-#define PTE_X (1 << 3)   //可执行属性
-#define PTE_U (1 << 4)   //用户访问模式
-#define PTE_G (1 << 5)   //全局映射
-#define PTE_A (1 << 6)   //访问标志位
-#define PTE_D (1 << 7)   //脏位
-
-/* 定义页表 */
-typedef struct {
-    PhysPageNum root_ppn; //根节点
-}PageTable;
-
-
-
-
-void frame_alloctor_init();
-void kvminit();
-void kvminithart();
-PhysPageNum kalloc(void);
-void kfree(PhysPageNum ppn);
-void PageTable_map(PageTable* pt,VirtAddr va, PhysAddr pa, u64 size ,uint8_t pteflgs);
-int PageTable_try_map(PageTable* pt, u64 va, u64 pa, uint8_t flags);
-
-VirtAddr virt_addr_from_size_t(uint64_t v);
-PhysAddr phys_addr_from_size_t(uint64_t v);
-PhysAddr phys_addr_from_phys_page_num(PhysPageNum ppn);
-PhysPageNum floor_phys(PhysAddr addr);
-VirtPageNum virt_page_num_from_virt_addr(VirtAddr virt_addr);
-VirtPageNum virt_page_num_from_size_t(uint64_t v);
-VirtPageNum floor_virts(VirtAddr virt_addr);
-/* 根据虚拟页号查找页表项, 不存在时返回 NULL (定义见 address.c) */
-PageTableEntry* find_pte(PageTable* pt, VirtPageNum vpn);
-
-/* 用户地址空间管理 (进程 fork/exec/exit 使用) */
-int uvmcopy(PageTable* old, PageTable* new, u64 sz);
-void uvmunmap(PageTable* pt, VirtPageNum vpn, u64 npages, int do_free);
-void uvmfree(PageTable* pt, u64 sz);
-void proc_freepagetable(PageTable* pagetable, u64 sz);
-#endif
-```
-
-在Rcore中可以为这些结构体实现操作函数，但是C语言没有面向对象的特性，因此在`address.c`中手动实现：
-
-```c
-#include <timeros/os.h>
-#ifdef TIMEROS_SCHED_SELFTEST
-#include <selftest.h>
-#endif
 
 PhysAddr phys_addr_from_size_t(uint64_t v) {
     PhysAddr addr;
@@ -10381,206 +9442,227 @@ VirtPageNum virt_page_num_from_virt_addr(VirtAddr virt_addr)
     return vpn;
 }
 ```
-#### 管理（`allocator`）
 
-首先定义一个`new`函数，用于创建`FrameAllocator`的实例，只需将区间两端设为 0， 然后创建一个初始化栈。
+### 分配页
+
+#### `StackFrameAllocator`：内存页管理器
 
 ``` c
 /* 内存分配器 */
 typedef struct 
 {
-    uint64_t current;   //空闲内存的起始物理页号
-    uint64_t  end;      //空闲内存的结束物理页号
-    Stack recycled;     // 
+    uint64_t  current;   //空闲内存的起始物理页号
+    uint64_t  end;       //空闲内存的结束物理页号
+    Stack recycled;      // 
 }StackFrameAllocator;
 
-
-void StackFrameAllocator_new(StackFrameAllocator *allocator) {
-    allocator->current = 0;  // 页号
-    allocator->end = 0;      // 页号
-    initStack(&allocator->recycled);
-}
+static StackFrameAllocator allocator;
+extern char kernelend[];
 ```
 
 然后是`init`函数，用于将`[current, end)`初始化为可用物理页号区间：
 
 ```c
-void StackFrameAllocator_init(StackFrameAllocator *allocator, PhysPageNum l, PhysPageNum r) {
-    allocator->current = l.value;
-    allocator->end = r.value;
-}
-```
-#### 页的分配（`alloc`）
-
-接下来是对物理页帧的分配实现：**首先**检查有无之前回收的页，如果有则直接弹出栈顶并返回；**否则**就分配新的页号。
-
-```c
-PhysPageNum StackFrameAllocator_alloc(StackFrameAllocator *allocator) {
-    PhysPageNum ppn;
-    if (allocator->recycled.top >= 0) {
-        ppn.value = pop(&(allocator->recycled));
-    } else {
-        if (allocator->current == allocator->end) {
-            ppn.value = 0; // Return 0 as None
-        } else {
-            ppn.value = allocator->current++;
-        }
-    }
-    /* 清空此页内存 ： 注意不能覆盖内核代码区，分配的内存只能是未使用部分*/
-    PhysAddr addr = phys_addr_from_phys_page_num(ppn);
-    if (ppn.value != 0)
-        memset((void*)addr.value,0,PAGE_SIZE);
-    return ppn;
+void frame_allocator_init(void)
+{
+    assert(!allocator.end);
+    allocator.current = PGROUNDUP((u64)kernelend) / PAGE_SIZE;
+    allocator.end = PHYSTOP / PAGE_SIZE;
+    assert(allocator.current < allocator.end);
+    initStack(&allocator.recycled);
 }
 ```
 
-#### 页的回收（`dealloc`）
+#### `kalloc_pages()`：分配多页
 
-当前 C 实现的检查仅覆盖“不小于 current”和重复回收，未保存初始下界，也没有验证传入 ppn 确实来自本分配器；recycled 固定容量为10000，push 满时只打印并返回。因此不能把下面两条检查称为完整合法性证明。
-
-在进行`dealloc`的时候，需要检查回收页面的合法性，然后将其压入`recycled`栈中。回收页面合法有两个条件：
-
-- 该页面一定之前被分配出去过，因此**物理页号一定小于`current`**。
-- 该页面没有处于正在回收状态，因此**它的物理页号也不能在栈`recycled`中找到**。
-
-```c
-void StackFrameAllocator_dealloc(StackFrameAllocator *allocator, PhysPageNum ppn) {
-    uint64_t ppnValue = ppn.value;
-    // 检查回收的页面之前一定被分配出去过
-    if (ppnValue >= allocator->current) {
-        printk("Frame ppn=%lx has not been allocated!\n", ppnValue);
-        return;
-    }
-    // 检查未在回收列表中
-    if(allocator->recycled.top>=0)
-    {
-        for (size_t i = 0; i <= allocator->recycled.top; i++)
-        {
-            if(ppnValue ==allocator->recycled.data[i] )
-            return;
-        }
-    }
-    // 回收物理内存页号
-    push(&(allocator->recycled), ppnValue);
-}
-```
-
-编写测试代码：
-
-```c
-/* 使用实际接口的调用示意；省略错误分支，不是内核自动运行的测试。 */
-PhysPageNum first = kalloc();
-if (first.value) kfree(first);
-PhysPageNum reused = kalloc();
-if (reused.value) kfree(reused);
-```
-## SV39 分页
-
-为了方便实现虚拟页面到物理页帧的地址转换，我们给每个**虚拟页面**和**物理页帧**一个编号，分别称为 **虚拟页号** (VPN, Virtual Page Number) 和 **物理页号** (PPN, Physical Page Number)**（ 页号 * pagesize(4KB) + 页内偏移就是地址 ）** 。
-
-每个应用都有一个表示地址映射关系的页表 (Page Table) ，记录了该应用每个虚拟页面映射到物理内存中的哪个物理页帧。每个物理页号（PPN）在 整个物理地址空间内是唯一的。
-
-如果将页表看成一个键值对，其键的类型为虚拟页号，值的类型则为物理页号。当 MMU 进行地址转换的时候，虚拟地址会分为两部分（虚拟页号 + 页内偏移），**MMU首先找到虚拟地址所在虚拟页面的页号，然后查当前应用的页表，根据虚拟页号找到下级页表（或物理地址）的物理页号（*4kb 也就得到了物理地址）**；最后按照虚拟地址的页内偏移，给物理页号对应的物理页帧的起始地址加上一个偏移量，这就得到了实际访问的物理地址。
-
-### `satp` 寄存器
-
-<img src="./assets/satp寄存器.png" alt="satp寄存器" style="zoom:80%;" />
-
-当 `MODE` 设置为 `0 `的时候，代表S/U 地址翻译关闭；访问仍受 PMP/PMA 等物理保护规则约束；而设置为 `8` 的时候，**SV39 分页机制被启用**，通常的 S/U 取指和访存使用 Sv39 虚拟地址，有效虚拟地址还要求 bit63..39 全等于 bit38；转换后支持的物理地址宽度上限为56位，实际硬件还可更窄；否则则会触发异常，这体现了分页机制的内存保护能力。
-
-Sv39 有512 GiB的规范地址空间，分布在符号扩展后的低/高半区。本内核的 MAXVA 刻意只取低半区上限 `1UL<<38`（256 GiB），不是 `1UL<<39`，而 `56` 位的物理地址在理论上甚至可以访问一块大小比这个地址空间的还高出几个数量级的物理内存。但是实际上无论是虚拟地址还是物理地址，真正有意义、能够通过 MMU 的地址转换或是 CPU 内存控制单元的检查的地址仅占其中的很小一部分，因此它们的理论容量上限在目前都没有实际意义。
-
-### 地址格式与组成
-
-<img src="./assets/地址格式与组成.png" alt="地址格式与组成" style="zoom:80%;" />
-
-![为什么39](./assets/为什么39.png)
-
-### 地址转换流程
-
-多级页表可以节约内存空间，按需分配。
-
-**每一页大小为 4KB，每一个页表项大小为 8 字节（64位），因此每一页可以容纳 512 个页表项（索引为 0..511，最大值0x1ff），刚好 9 位，因此虚拟地址的每 9 位在每一级页表（占据一页）中一定有对应的页表项。**
-
-**物理地址由：物理页号（44位，左移12位就相当于 × 4KB） + 页内偏移（12位）组成。**
-
-![地址转换](./assets/地址转换.png)
-
-- 首先**从`satp`寄存器**的低 44 位取出此进程的 3 级页表的**物理页号**，`× PAGESIZE(4KB)`后得到自己的 3 级页表的物理地址，通过虚拟地址的`vpn[2]` 键对值配对找到 2 级页表的物理页号。
-- 将 2 级物理页表号`× PAGESIZE(4KB)`后得到自己的 2 级页表的物理地址，通过虚拟地址的`vpn[1]`进行键对值匹配找到 1 级页表的物理页号。
-- 将 1 级物理页表号`× PAGESIZE(4KB)`后得到自己的 1 级页表的物理地址，通过虚拟地址的`vpn[0]`进行键对值匹配得到物理地址的页号。
-- 将实际物理页号`× PAGESIZE(4KB) + 12位的offset`就得到了最终的物理地址。
-
-### 页表项
-
-页表项（PTE, Page Table Entry）是一个`64bit`的数据，其低10位存储的是下级物理页的属性和标志位，`[53:10]` 共 44 位存储的是下级页表或叶子映射的**物理页号**。
-
-![页表项](./assets/页表项.png)
-
-## 代码实现
-
-**将`kernelend--PHYSTOP`之间的`freememory`给`FrameAllocator`进行分配。**
-
-### 页表操作
-
-![页表项2](./assets/页表项2.png)
-
-页表项（PTE, Page Table Entry）是一个`64bit`的数据，其低10位存储的是**下级物理页**的属性和标志位，`[53:10]` 共 44 位存储的是下级页表或叶子物理页的页号。
-
-在`address.h`中定义：
+申请单页，且回收栈非空：
 
 ``` c
-/* 定义页表项 */
-typedef struct  
+// 分配多页
+PhysPageNum kalloc_pages(size_t count)
 {
-    uint64_t bits;
-}PageTableEntry;
+    assert(allocator.end && !in_hard_interrupt());
+    if (!count)
+        return (PhysPageNum){0};
 
-// 定义位掩码常量
-#define PTE_V (1 << 0)   //有效位
-#define PTE_R (1 << 1)   //可读属性
-#define PTE_W (1 << 2)   //可写属性
-#define PTE_X (1 << 3)   //可执行属性
-#define PTE_U (1 << 4)   //用户访问模式
-#define PTE_G (1 << 5)   //全局映射
-#define PTE_A (1 << 6)   //访问标志位
-#define PTE_D (1 << 7)   //脏位
+    // 进入临界区
+    reg_t sie = irq_save();
+    u64 first;
+
+    // 申请单页，回收栈非空
+    if (count == 1 && !isEmpty(&allocator.recycled)) {
+        first = pop(&allocator.recycled);
+    }
 ```
-在`address.c`中定义PTE的操作函数：
+
+未分配区域足够：
+
+``` c
+    // 未分配区域足够
+    else if (count <= allocator.end - allocator.current) {
+        first = allocator.current;
+        allocator.current += count;
+    } 
+```
+
+未分配区域不足：
+
+``` c
+    // 未分配区域不足
+    else {
+        first = take_contiguous_pages(count);
+    }
+    irq_restore(sie);
+
+    if (first)
+        memset((void *)(first * PAGE_SIZE), 0, count * PAGE_SIZE);
+
+    return (PhysPageNum){first};
+}
+```
+
+#### `take_contiguous_pages()`：回收栈中寻找连续多页
+
+``` c
+// 当尾部空间不够分配多页时，从回收栈中寻找
+static u64 take_contiguous_pages(size_t count)
+{
+    Stack *stack = &allocator.recycled;
+    u64 unused = allocator.end - allocator.current;
+    // top + 1 是栈中元素数量
+    if (count > unused + (stack->top + 1))
+        return 0;
+
+    // 尝试在回收栈中找到连续页
+    for (int i = stack->top; i >= 0; --i) {
+        u64 first = stack->data[i];
+        if (count > allocator.end - first)
+            continue;
+        u64 limit = first + count;
+        // 区间可以跨过 current，只需确认已分配过的部分全部在栈中。
+        u64 needed = (limit < allocator.current ? limit : allocator.current) - first;
+        for (int j = 0; j <= stack->top; ++j) {
+            if (stack->data[j] >= first && stack->data[j] < limit)
+                --needed;
+        }
+        if (needed)
+            continue;
+
+        // 找齐后再移除，保持其余页号的相对顺序。
+        int kept = 0;
+        for (int j = 0; j <= stack->top; ++j) {
+            u64 ppn = stack->data[j];
+            if (ppn < first || ppn >= limit)
+                stack->data[kept++] = ppn;
+        }
+        stack->top = kept - 1;
+        if (limit > allocator.current)
+            allocator.current = limit;
+        return first;
+    }
+
+    return 0;
+}
+```
+
+#### `kalloc()`：分配一页
+
+``` c
+// 分配 1 页
+PhysPageNum kalloc(void)     { return kalloc_pages(1); }
+```
+
+#### `kzalloc()`：按字节分配
+
+``` c
+// 内核对象按整页分配，16 字节的对象头保证返回地址对齐。
+typedef struct { u64 pages, magic; } ObjectHeader;
+
+// 按字节分配页
+void *kzalloc(size_t bytes)
+{
+    if (!bytes || bytes > PHYSTOP - KERNBASE - PAGE_SIZE)
+        return 0;
+
+    // 分配的字节数要加上 Header，计算所需页数
+    size_t pages = (bytes + sizeof(ObjectHeader) + PAGE_SIZE - 1) / PAGE_SIZE;
+    // 连续分配多页
+    PhysPageNum page = kalloc_pages(pages);
+    if (!page.value)
+        return 0;
+    // 分配得到的页起始写入 ObjectHeader
+    ObjectHeader *header = (void *)(page.value * PAGE_SIZE);
+    header->pages = pages;
+    header->magic = 0x4f424a4543544d45ULL;
+
+    return header + 1;
+}
+```
+
+### 回收页
+
+#### `kfree_pages()`：释放连续多页
 
 ```c
-PageTableEntry PageTableEntry_new(PhysPageNum ppn, uint8_t PTEFlags) {
-    PageTableEntry entry;
-    entry.bits = (ppn.value << 10) | PTEFlags;
-    return entry;
-}
+// 释放连续多页
+void kfree_pages(PhysPageNum page, size_t count)
+{
+    assert(allocator.end && !in_hard_interrupt());
 
-PageTableEntry PageTableEntry_empty() {
-    PageTableEntry entry;
-    entry.bits = 0;
-    return entry;
-}
+    // 关闭中断进入临界区
+    reg_t sie = irq_save();
 
-PhysPageNum PageTableEntry_ppn(PageTableEntry *entry) {
-    PhysPageNum ppn;
-    ppn.value = (entry->bits >> 10) & ((1ul << 44) - 1);
-    return ppn;
-}
+    // 检查物理页号上界下界是否合法
+    u64 first = page.value;
+    assert(first >= PGROUNDUP((u64)kernelend) / PAGE_SIZE && first < allocator.current);
+    assert(count && count <= allocator.current - first);
 
-uint8_t PageTableEntry_flags(PageTableEntry *entry) {
-    return entry->bits & 0xFF;
-}
+    // 检查整段页是否有重复释放
+    Stack *stack = &allocator.recycled;
+    for (int i = 0; i <= stack->top; ++i)   // 遍历栈中的元素
+        assert(stack->data[i] < first || stack->data[i] >= first + count);
 
-bool PageTableEntry_is_valid(PageTableEntry *entry) {
-    uint8_t entryFlags = PageTableEntry_flags(entry);
-    return (entryFlags & PTE_V) != 0;
+    // 将物理页号压入回收栈
+    for (u64 ppn = first; ppn < first + count; ++ppn)
+        push(stack, ppn);
+
+    irq_restore(sie);
 }
 ```
-### 物理页的访问方法
 
-假设我拿到了物理页号，我要去访问此物理页号对应的物理帧的内存数据。需要定义两个辅助函数：
+#### `kfree()`：释放一页
 
-- 首先是**以一个字节作为单位访问这一页的数据**：因此拿到物理页号后转换为对应的物理地址，再将其转换为一个`uint8_t*`的指针，这样就可以根据此指针操作这一页全部的的 4096 个字节了。
+``` c
+// 释放 1 页
+void kfree(PhysPageNum page) { kfree_pages(page, 1); }
+```
+
+#### `kzfree()`：释放指定地址
+
+``` c
+// 按字节释放指定地址
+void kzfree(void *object)
+{
+    if (!object) return;
+    ObjectHeader *header = (ObjectHeader *)object - 1;
+    assert(header->magic == 0x4f424a4543544d45ULL);
+    size_t pages  = header->pages;
+    header->magic = 0;
+
+    // 释放多页
+    kfree_pages((PhysPageNum){(u64)header / PAGE_SIZE}, pages);
+}
+```
+
+
+
+### 访问物理页
+
+假设我拿到了物理页号，我要去访问此物理页号对应的物理帧的内存数据。
+
+#### `get_bytes_array()`：按字节访问
+
+首先是**以一个字节作为单位访问这一页的数据**：因此拿到物理页号后转换为对应的物理地址，再将其转换为一个`uint8_t*`的指针，这样就可以根据此指针操作这一页全部的的 4096 个字节了。
 
 ``` c
 uint8_t* get_bytes_array(PhysPageNum ppn)
@@ -10590,7 +9672,10 @@ uint8_t* get_bytes_array(PhysPageNum ppn)
     return (uint8_t*) addr.value;
 }
 ```
-- 然后**假设物理页帧中存储的是 PTE**，我现在要去访问这一个个PTE。同样先拿到物理页号后转换为对应的物理地址，然后将其转换为`PageTableEntry*`指针就可以了。
+#### `get_pte_array()`：按页表项访问
+
+然后**假设物理页帧中存储的是 PTE**，我现在要去访问这一个个PTE。同样先拿到物理页号后转换为对应的物理地址，然后将其转换为`PageTableEntry*`指针就可以了。
+
 ``` c
 PageTableEntry* get_pte_array(PhysPageNum ppn)
 {
@@ -10601,916 +9686,11 @@ PageTableEntry* get_pte_array(PhysPageNum ppn)
 ```
 `PageTableEntry *` 是指针，和数组类型不同；当它指向足够大的连续存储区时，可以用 ptr[index] 访问元素。这里依赖该物理页已在当前内核可访问的 RAM 恒等映射中，不能在任意虚拟地址布局下把物理地址强转后直接解引用。
 
-### 通过虚拟地址得到页号索引
+## 内核可管理的物理内存
 
-一个物理页（4 KB）可以存放 512 个页表项（64bit），所以虚拟地址的每 9 位（512）作为一次寻址映射。
+当前地址常量在 `address.h`：KERNBASE=`0x80200000`，PHYSTOP=KERNBASE+128 MiB=`0x88200000`。空闲区是整个内核结束向上对齐后到 PHYSTOP。
 
-![虚实地址映射](./assets/虚实地址映射.png)
-
-MMU在寻址的流程如上图所示，要先拿到`Virtual_address`的三级页号索引，定义如下辅助函数：
-``` c
-/* 按照 9 位划分，拿到虚拟页号的三级索引，按照从高到低的顺序返回 */
-void indexes(VirtPageNum vpn, size_t *result) 
-{
-    size_t idx[3];
-    for (int i = 2; i >= 0; i--) {  // idx[0]是高地址位
-        idx[i] = vpn.value & 0x1ff;   // 00000001_11111111 = 0x1ff
-        vpn.value >>= 9;
-    }
-
-    for (int i = 0; i < 3; i++) {
-        result[i] = idx[i];
-    }
-}
-```
-然后依据拿到的虚拟地址的三级页号索引来查找页表项。
-
-在这之前需要定义一个**管理页表的结构体**：**每个应用的地址空间都对应不同的多级页表**，这也就意味着不同程序的根页表是不一样的。因此`PageTable`要保存根页表的物理页号`root_ppn`作为页表唯一的区分标志。
-
-``` c
-typedef struct {
-    PhysPageNum root_ppn; // 根页表的物理页号
-}PageTable;
-```
-### 地址映射
-
-本实现使用4 KiB叶子页，不实现大页遍历。find_pte 在任一层含叶子层发现 PTE_V=0 都返回 NULL；返回的叶项不是简单“已分配了页表内存”。PageTable_map 用于启动时必需映射，find_pte_create 没有完整处理物理页耗尽；运行期用户映射使用 PageTable_try_map，它返回错误并回滚本次新建的页表层级。不能把两者的失败保证混写。
-
-然后再来看查找/填充页表项的操作：软件函数先接收 `PageTable *` 并遍历；真正启用地址空间时才把 MODE/ASID/root_ppn 编成 token 写入 satp，在根页表中根据虚拟地址的首 9 个索引来找到对应的页表项，如果此页表项为空，则分配一页内存，然后新建一个页表项进行填充。直到三级页表索引完毕，会返回虚拟地址最终对应的三级页表的页表项，此时三级页表的页表项是空的，在进行`map`时只需要对此页表项赋值就行。**核心思想：确保虚拟地址（`vpn`）最终映射到一个有效的物理页**，并且在映射过程中按需分配物理内存（如果尚未分配）。
-
-```c
-PageTableEntry* find_pte_create(PageTable* pt,VirtPageNum vpn)
-{
-    
-    // 拿到虚拟页号的三级索引，保存到idx数组中
-    size_t idx[3];
-    indexes(vpn, idx); 
-    //根节点
-    PhysPageNum ppn = pt->root_ppn;
-    //从根节点开始遍历，如果没有pte，就分配一页内存，然后创建一个
-    for (int i = 0; i < 3; i++) 
-    {
-        //拿到具体的页表项
-        PageTableEntry* pte =  &get_pte_array(ppn)[idx[i]];
-            if (i == 2) {
-                return pte;
-            }
-        //如果此项页表为空
-            if (!PageTableEntry_is_valid(pte)) {
-                //分配一页物理内存
-                PhysPageNum frame =  StackFrameAllocator_alloc(&FrameAllocatorImpl);
-               //新建一个页表项
-               *pte =  PageTableEntry_new(frame,PTE_V);
-            }
-        //取出进入下级页表的物理页号
-        ppn = PageTableEntry_ppn(pte);
-    }
-}
-
-PageTableEntry* find_pte(PageTable* pt, VirtPageNum vpn)
-{
-    // 拿到虚拟页号的三级索引，保存到idx数组中
-    size_t idx[3];
-    indexes(vpn, idx); 
-    //根节点
-    PhysPageNum ppn = pt->root_ppn;
-    //从根节点开始遍历，如果没有pte，就返回空
-    for (int i = 0; i < 3; i++) 
-    {
-        //拿到具体的页表项
-        PageTableEntry* pte =  &get_pte_array(ppn)[idx[i]];
-        //如果此项页表为空, 返回 NULL (含叶子层; uvmcopy/uvmunmap 依赖此语义跳过未映射页)
-        if (!PageTableEntry_is_valid(pte)) {
-            return NULL;
-        }
-        if (i == 2) {
-            return pte;
-        }
-        //取出进入下级页表的物理页号
-        ppn = PageTableEntry_ppn(pte);
-    }
-    
-}
-
-void PageTable_map(PageTable* pt,VirtAddr va, PhysAddr pa, u64 size ,uint8_t pteflgs)
-{
-    if(size == 0)
-        panic("mappages: size");
-    
-    PhysPageNum ppn = floor_phys(pa);
-    VirtPageNum vpn = floor_virts(va);
-    u64 last = (va.value + size - 1) / PAGE_SIZE;
-    for(;;)
-    {
-        PageTableEntry* pte = find_pte_create(pt,vpn);
-        assert(!PageTableEntry_is_valid(pte));
-        *pte = PageTableEntry_new(ppn,PTE_V | pteflgs);
-         
-        if( vpn.value == last )
-            break;
-        
-        // 一页一页映射
-        vpn.value+=1;
-        ppn.value+=1;
-    }
-}
-
-int PageTable_try_map(PageTable* pt, u64 va, u64 pa, uint8_t flags)
-{
-#ifdef TIMEROS_SCHED_SELFTEST
-    if (test_map_fail_after == 0) { ++test_map_failure_count; return -1; }
-    if (test_map_fail_after > 0) --test_map_fail_after;
-#endif
-    if (!pt->root_ppn.value || !pa || va >= MAXVA || (va & (PAGE_SIZE - 1)) ||
-        (pa & (PAGE_SIZE - 1)))
-        return -1;
-    size_t idx[3];
-    indexes(floor_virts(virt_addr_from_size_t(va)), idx);
-    PhysPageNum ppn = pt->root_ppn;
-    PageTableEntry *created[2] = {0, 0};
-    PhysPageNum pages[2];
-    for (int level = 0; level < 2; level++) {
-        PageTableEntry *pte = &get_pte_array(ppn)[idx[level]];
-        if (!PageTableEntry_is_valid(pte)) {
-            PhysPageNum child = kalloc();
-            if (!child.value) {
-                for (int j = level - 1; j >= 0; j--) {
-                    if (created[j]) {
-                        *created[j] = PageTableEntry_empty();
-                        kfree(pages[j]);
-                    }
-                }
-                return -1;
-            }
-            *pte = PageTableEntry_new(child, PTE_V);
-            created[level] = pte;
-            pages[level] = child;
-        }
-        ppn = PageTableEntry_ppn(pte);
-    }
-    PageTableEntry *leaf = &get_pte_array(ppn)[idx[2]];
-    if (PageTableEntry_is_valid(leaf)) {
-        for (int j = 1; j >= 0; j--) {
-            if (created[j]) {
-                *created[j] = PageTableEntry_empty();
-                kfree(pages[j]);
-            }
-        }
-        return -1;
-    }
-    *leaf = PageTableEntry_new(floor_phys(phys_addr_from_size_t(pa)), PTE_V | flags);
-    return 0;
-}
-
-void PageTable_unmap(PageTable* pt, VirtPageNum vpn)
-{
-    PageTableEntry* pte = find_pte(pt,vpn);
-    assert(!PageTableEntry_is_valid(pte));
-    *pte = PageTableEntry_empty();
-}
-```
-
-## 跳板页
-
-用户虚拟地址空间中的`trampoline`与内核虚拟地址空间中的`trampoline`映射到物理地址空间中相同的页。
-
-> __alltraps 切换 satp 后，PC 仍按同一虚拟地址继续取指，执行 sfence.vma、jr t1。两套页表必须把这段跳板代码所在虚拟页映射到相同物理页，从而跨页表切换连续执行；此时一直是 S 模式，不是先回到 U 模式再跳转。
->
-> 位于跳板页的内容为：
->
-> ``` assembly
-> .section .text.trampoline
-> .globl __alltraps
-> .align 3
-> __alltraps:
-> ...
-> .globl __restore
-> .align 3
-> __restore:
-> ...
-> ```
-
-## 应用地址空间映射管理
-
-### 应用程序的装载
-
-#### 编译应用程序
-
-当前内核与用户程序分别链接，用户 ELF 由文件系统装载到各自进程页表。下面的目录图片是早期布局示意，当前路径为 os/user 源码与 output/user/bin 产物：
-
-![分离](quard-star/分离.png)
-
-当前 time.c 等源文件由 os/user/Makefile 编译，`user.ld`是链接脚本，**开启虚拟地址后，用户程序就可以使用同一个链接脚本了，因为即使被链接到同一个虚拟地址，也会映射到不同的物理地址**。
-
-##### 应用程序
-
-当前 `os/user/time.c` 内容如下，用户调用封装共用 `os/lib/app.c`；程序不再自行重复定义 syscall/sys_write。旧 write.c 不在当前源码中，Makefile 虽保留其非默认规则，不能把它写成当前已构建应用：
-
-```c
-#include <timeros/types.h>
-#include <timeros/syscall.h>
-#include <timeros/string.h>
-int main()
-{
-    uint64_t current_timer = 0;
-
-    while (1)
-    {
-        current_timer = sys_gettime();
-       // printf("current_timer:%x\n",current_timer);
-    }
-    
-    
-    return 0;
-}
-```
-
-`sys_gettime()` 的实际单位见定时器章节，当前此程序只循环读取计数，printf 行已注释。
-
-##### 编译应用的 Makefile
-
-当前 `os/user/Makefile` 将用户程序链接为 ELF，输出到 `output/user/bin/`；文件没有 .elf 后缀也仍是 ELF。以下为实际规则节选：
-
-```make
-CROSS_COMPILE = riscv64-unknown-elf-
-CFLAGS = -nostdlib -fno-builtin -mcmodel=medany
-BIN_DIR = ../../output/user/bin
-
-user_shell:user_shell.c $(LIB)/*.c
-	${CC} ${CFLAGS} $(INCLUDE) -T user.ld  $^ -o $(BIN_DIR)/user_shell
-```
-
-LIB/INCLUDE/CC 和目录创建规则省略；完整文件见源码。
-
-##### 链接脚本
-
-源码：`quard-star/os/user/user.ld`，完整内容：
-
-```ld
-OUTPUT_ARCH(riscv)
-ENTRY(main)
-BASE_ADDRESS = 0x10000;
-
-SECTIONS
-{
-    . = BASE_ADDRESS;
-    .text : {
-        *(.text.entry)
-        *(.text .text.*)
-    }
-    . = ALIGN(4K);
-    .rodata : {
-        *(.rodata .rodata.*)
-        *(.srodata .srodata.*)
-    }
-    . = ALIGN(4K);
-    .data : {
-        *(.data .data.*)
-        *(.sdata .sdata.*)
-    }
-    .bss : {
-        *(.bss .bss.*)
-        *(.sbss .sbss.*)
-    }
-    /DISCARD/ : {
-        *(.eh_frame)
-        *(.debug*)
-    }
-}
-```
-
-#### 装载应用程序
-
-##### `build.c`：遍历应用程序的`.bin`文件
-
-![build文件的功能](./assets/build文件的功能.png)
-
-上图保留为旧方案背景，当前构建流程如下。
-
-当前已移除 os/build.c 内嵌应用方式，不再遍历 user/bin 生成汇编；对应构建步骤是 `os/Makefile` 的 build_app 和 fs-image：
-
-```make
-build_app:
-	$(MAKE) -B -C ./user
-
-fs-image: build_app mkfs.out
-	mkdir -p ../output/disk
-	./mkfs.out ../output/disk/fs.img ../output/user/bin
-```
-
-`tools/mkfs.c` 使用目录遍历读取 `output/user/bin` 中的程序，写入 easy-fs 同名文件。宿主的 opendir/readdir 返回目录项，文件名如需跨多次 readdir 保存就应复制；这些 C 库知识仍适用，但当前内核不依赖按字典序排列的 app_id。
-
-##### **生成汇编代码**
-
-当前构建不生成应用汇编地址表。`.quad`、`.align 3` 和 `.incbin` 分别表示八字节数据、按2^3字节对齐和汇编时插入文件内容，这些是 GNU 汇编知识；它们不能据此证明现有用户 ELF 已嵌入内核。现在文件内容通过 easy-fs 与块设备读取。
-
-##### 生成的`link_app.S`
-
-此文件属于旧嵌入方案，当前源码和构建目标均不生成它。`initproc` 与 `user_shell` 是磁盘根目录中的 ELF 文件；删去旧地址表示例，避免与当前文件系统装载矛盾。
-
-#### 加载应用程序（`load_app()`）
-
-当前启动接口为 `load_initproc()`，而不是按 app_id 调用 load_app。它在 FS 锁下查找文件、分配 PCB/用户根页表并加载镜像，之后 app_init 创建主线程：
-
-源码：`quard-star/os/src/loader.c`，以下为 `load_initproc()` 的完整函数；依赖的类型、宏及其他函数见原文件。
-
-```c
-void load_initproc(void)
-{
-    fs_lock();
-    efs_u32 id;
-    if (efs_lookup(fs_instance(), "initproc", &id) < 0) panic("initproc missing from easy-fs");
-    ProcessControlBlock *proc = allocproc();
-    if (!proc) panic("cannot allocate initproc");
-    LoadedImage image = {.pagetable = proc->pagetable};
-    if (load_elf(id, &image) < 0) panic("cannot load initproc ELF");
-    proc->base_size = image.base_size;
-    proc->ustack_base = image.ustack_base;
-    proc->entry = image.entry;
-    fs_unlock();
-}
-```
-
-##### `AppMetadata`：存储程序文件
-
-当前使用 `LoadedImage` 临时保存镜像拥有的页表、页范围、栈基址和入口，不复制整个 PCB（其中含队列、fd 和生命周期状态）：
-
-```c
-typedef struct loaded_image {
-    PageTable pagetable;
-    u64 base_size, ustack_base, entry;
-} LoadedImage;
-```
-
-定义在 `include/timeros/loader.h`。
-
-##### `get_app_data()`：找到 `.elf` 文件
-
-当前 `efs_lookup(fs_instance(), name, &inode)` 返回 inode 编号，`efs_inode()` 获得文件长度与类型，read_exact/efs_read_at 按文件偏移读取 ELF。数据经 FS → bio → Device → VirtIO，不是读取 Flash，也不是解引用 `_num_app`。内核缓冲区中的 ELF 数据和 ELF 指定的用户虚拟地址是两类地址。
-
-##### 解析文件头 (`elf64_ehdr`)
-
-加载器检查 ELF magic、ELF64、小端、EM_RISCV、程序头条目大小、数量和文件边界。它没有实现动态链接/解释器，不应声称是完整 Linux ELF 校验器。结构布局必须保持字段顺序，尤其 Program Header 的 p_offset 位于 p_vaddr 之前：
-
-```c
-#ifndef TOS_LOADER_H__
-#define TOS_LOADER_H__
-
-typedef struct ProcessControlBlock ProcessControlBlock;
-
-#include <timeros/types.h>
-#include <timeros/address.h>
-#include <timeros/assert.h>
-#include <timeros/stdio.h>
-
-
-#define EI_NIDENT 16
-//所有的ASCII码都可以用“\”加数字（一般是8进制数字）来表示。
-#define ELFMAG 0x464C457FU   // 0x464C457FU  "\177ELF"
-
-#define EM_RISCV 0xF3  //risc-v 对应的 e_machine 的value值
-
-#define EI_CLASS     4 //EI_NIDENT 的 第四位
-#define ELFCLASSNONE 0
-#define ELFCLASS32   1
-#define ELFCLASS64   2
-#define ELFCLASSNUM  3
-
-#define PT_LOAD 1
-
-#define PF_X 0x1
-#define PF_W 0x2
-#define PF_R 0x4
-
-
-/**
- * @brief  elf header 结构体定义
- */
-typedef struct {
-    u8 e_ident[EI_NIDENT];
-    u16 e_type;
-    u16 e_machine;
-    u32 e_version;
-    u64 e_entry;
-    u64 e_phoff;
-    u64 e_shoff;
-    u32 e_flags;
-    u16 e_ehsize;
-    u16 e_phentsize;
-    u16 e_phnum;
-    u16 e_shentsize;
-    u16 e_shnum;
-    u16 e_shstrndx;
-} elf64_ehdr_t;
-
-/**
- * @brief  program header 结构体定义
- */
-typedef struct {
-    u32 p_type;
-    u32 p_flags;
-    u64 p_offset;
-    u64 p_vaddr;
-    u64 p_paddr;
-    u64 p_filesz;
-    u64 p_memsz;
-    u64 p_align;
-} elf64_phdr_t;
-/* Own only image resources, never copy PCB queues, lifecycle or descriptors. */
-typedef struct loaded_image {
-    PageTable pagetable;
-    u64 base_size, ustack_base, entry;
-} LoadedImage;
-/* Caller owns FS and supplies an empty initialized page table. */
-int load_elf(unsigned inode, LoadedImage *image);
-void load_initproc(void);
-
-#endif
-```
-
-##### `allocproc()`：分配进程根页表、映射跳板页
-
-源码：`quard-star/os/src/task.c`，以下为 `allocproc()` 的完整函数；依赖的类型、宏及其他函数见原文件。
-
-```c
-ProcessControlBlock *allocproc(void)
-{
-    for (int i = 0; i < MAX_TASKS; i++) {
-        ProcessControlBlock *p = &processes[i];
-        if (p->used) continue;
-        memset(p, 0, sizeof(*p));
-        if (new_pagetable(&p->pagetable) < 0) return 0;
-    p->pid = nextpid++;
-    p->used = true;
-    wait_queue_init(&p->child_exit_wait);
-    fs_fd_init(p);
-    return p;
-    }
-    return 0;
-}
-```
-
-源码：`quard-star/os/src/task.c`，以下为 `new_pagetable()` 的完整函数；依赖的类型、宏及其他函数见原文件。
-
-```c
-static int new_pagetable(PageTable *pt)
-{
-    pt->root_ppn = kalloc();
-    if (!pt->root_ppn.value) return -1;
-    if (PageTable_try_map(pt, TRAMPOLINE, (u64)trampoline, PTE_R | PTE_X) < 0) {
-        kfree(pt->root_ppn);
-        pt->root_ppn.value = 0;
-        return -1;
-    }
-    return 0;
-}
-```
-
-##### `load_segment()`：加载程序段
-
-当前函数名为 `load_elf()`，完整实现如下。ELF 装载依据 Program Header；Section Header 用于链接/调试，不是只有可重定位文件才有，不能混淆 e_phoff 与 p_offset。
-
-源码：`quard-star/os/src/loader.c`，以下为 `load_elf()` 的完整函数；依赖的类型、宏及其他函数见原文件。
-
-```c
-int load_elf(unsigned id, LoadedImage *proc)
-{
-    fs_assert_locked();
-    EfsDiskInode file;
-    elf64_ehdr_t ehdr;
-    if (efs_inode(fs_instance(), id, &file) < 0 || file.type != EFS_FILE ||
-        file.size < sizeof(ehdr) || read_exact(id, 0, &ehdr, sizeof(ehdr)) < 0) return -1;
-    if (*(u32 *)ehdr.e_ident != ELFMAG || ehdr.e_ident[EI_CLASS] != ELFCLASS64 ||
-        ehdr.e_ident[5] != 1 || ehdr.e_machine != EM_RISCV ||
-        ehdr.e_phentsize != sizeof(elf64_phdr_t) || ehdr.e_phnum == 0 || ehdr.e_phnum > 64 ||
-        ehdr.e_phoff > file.size ||
-        (u64)ehdr.e_phnum * ehdr.e_phentsize > file.size - ehdr.e_phoff) return -1;
-
-    u64 max_end = 0;
-    for (u16 i = 0; i < ehdr.e_phnum; ++i) {
-        elf64_phdr_t ph;
-        if (program_header(id, &ehdr, i, &ph) < 0) return -1;
-        if (ph.p_type != PT_LOAD) continue;
-        if (ph.p_filesz > ph.p_memsz || ph.p_offset > file.size ||
-            ph.p_filesz > file.size - ph.p_offset ||
-            ph.p_vaddr + ph.p_memsz < ph.p_vaddr ||
-            ph.p_vaddr + ph.p_memsz >= TRAMPOLINE ||
-            (ph.p_flags & PF_W && !(ph.p_flags & PF_R))) return -1;
-        if (ph.p_vaddr + ph.p_memsz > max_end) max_end = ph.p_vaddr + ph.p_memsz;
-    }
-    u64 stack_limit = THREAD_TRAPFRAME(MAX_THREADS - 1) -
-                      (2 * MAX_THREADS + 2) * PAGE_SIZE;
-    if (!max_end || max_end > stack_limit - PAGE_SIZE) return -1;
-    proc->base_size = PGROUNDUP(max_end);
-    proc->ustack_base = proc->base_size;
-
-    for (u16 i = 0; i < ehdr.e_phnum; ++i) {
-        elf64_phdr_t ph;
-        if (program_header(id, &ehdr, i, &ph) < 0) return -1;
-        if (ph.p_type != PT_LOAD || !ph.p_memsz) continue;
-        u64 segment_end = ph.p_vaddr + ph.p_memsz;
-        u64 file_end = ph.p_vaddr + ph.p_filesz;
-        u8 perm = PTE_U | flags_to_mmap_prot(ph.p_flags);
-        for (u64 va = PGROUNDDOWN(ph.p_vaddr); va < PGROUNDUP(segment_end); va += PAGE_SIZE) {
-            PageTableEntry *pte = find_pte(&proc->pagetable,
-                                            floor_virts(virt_addr_from_size_t(va)));
-            u64 pa;
-            if (!pte) {
-                PhysPageNum page = kalloc();
-                if (!page.value) return -1;
-                pa = phys_addr_from_phys_page_num(page).value;
-                if (PageTable_try_map(&proc->pagetable, va, pa, perm) < 0) {
-                    kfree(page);
-                    return -1;
-                }
-            } else {
-                if (!(pte->bits & PTE_U)) return -1;
-                pa = PTE2PA(pte->bits);
-                pte->bits |= perm;
-            }
-            u64 from = va > ph.p_vaddr ? va : ph.p_vaddr;
-            u64 to = va + PAGE_SIZE < file_end ? va + PAGE_SIZE : file_end;
-            if (from < to && read_exact(id, ph.p_offset + from - ph.p_vaddr,
-                                        (void *)(pa + from - va), to - from) < 0) return -1;
-        }
-    }
-    PageTableEntry *start = find_pte(&proc->pagetable,
-        floor_virts(virt_addr_from_size_t(ehdr.e_entry)));
-    if (!start || (start->bits & (PTE_U | PTE_X)) != (PTE_U | PTE_X)) return -1;
-    proc->entry = ehdr.e_entry;
-    return 0;
-}
-```
-
-第一轮检查 PT_LOAD 的文件/内存范围、溢出、W→R 和栈区边界；第二轮按页分配并复制文件部分，kalloc 已清零新页，未覆盖部分保持零。相邻段落在同页时合并权限；这不是强制 W^X 的加载器。最后检查 e_entry 所在页有 U/X，失败由 exec 的暂存镜像回滚；启动 initproc 失败则 panic。
-
-例如 p_offset=0x1000、p_vaddr=0x1800、p_filesz=5000、p_memsz=9000 时，文件读取从0x1000开始，用户地址从0x1800开始；e_phoff 只表示程序头表自身的位置。页覆盖范围应向下/向上取整。
-
-![elf段的文件大小和进程大小](./assets/elf段的文件大小和进程大小.png)
-
-<img src="./assets/解析程序段表.png" alt="解析程序段表" style="zoom:80%;" />
-
-### **进程的用户态虚拟地址空间分布**
-
-`ustack_base` 在加载 ELF 时确定：`load_elf() `找出所有 `PT_LOAD `段的最高结束地址 `max_end_va`，将它向上按页对齐，然后赋给 `proc->ustack_base`。
-
-![用户态地址空间分布](./assets/用户态地址空间分布.png)
-
-### 进程
-
-#### 进程管理
-
-```c
-typedef struct ProcessControlBlock
-{
-    int pid;
-    struct ProcessControlBlock* parent;
-    PageTable pagetable;
-    u64 base_size;              // ELF 映射区结束地址（页对齐）
-    u64 ustack_base;            // 各线程用户栈槽位的基址
-    u64 entry;
-    int exit_code;
-    int live_threads;
-    bool used;
-    bool zombie;
-    bool exiting;
-    bool cleanup_done;
-    WaitQueue child_exit_wait;
-    bool tid_used[MAX_THREADS];
-    OpenFile *fds[MAX_FD];
-} ProcessControlBlock;
-```
-
-由于 CPU 中的**最小调度单位是线程**，因此通常都是**依据当前运行的线程来反向获取进程**：
-
-```c
-ProcessControlBlock *current_proc(void)
-{
-    TaskControlBlock *t = current_thread();
-    return t ? t->process : 0;
-}
-```
-
-由于**页表等资源数据进程**，存储在`PCB`中，因此通过`current_thread()`获取当前运行的线程的`TID`，然后获取这个`TID`所属的`PID`，然后获取这个线程的根页表：
-
-``` c
-u64 current_thread_user_token(void) {
-    return MAKE_SATP(current_proc()->pagetable.root_ppn.value);
-}
-```
-
-#### 删除进程
-
-```c
-void freeproc(ProcessControlBlock *p)
-{
-    if (!p || !p->used || p == current_proc()) panic("freeproc: active");
-    reg_t sie = irq_save();
-    for (int i = 0; i < MAX_THREADS; i++)
-        if (tasks[i].process == p) mutex_assert_unheld(&tasks[i]);
-    assert(p->zombie && p->cleanup_done && p->live_threads == 0);
-    for (int i = 0; i < MAX_THREADS; i++)
-        if (tasks[i].process == p) {
-            irq_assert_thread_clean(&tasks[i]);
-            assert(tasks[i].task_state == Zombie);
-            assert(!tasks[i].wait_entry && !tasks[i].wait_queue && !tasks[i].wait_interruptible);
-        }
-    assert(list_empty(&p->child_exit_wait.head));
-    for (int i = 0; i < MAX_FD; ++i) assert(!p->fds[i]);
-    for (int i = 0; i < MAX_THREADS; i++)
-        if (tasks[i].process == p) reap_thread(&tasks[i]);
-    proc_freepagetable(&p->pagetable, p->base_size);
-    memset(p, 0, sizeof(*p));
-    irq_restore(sie);
-}
-```
-
-### 线程
-
-#### 线程管理
-
-```c
-typedef struct TaskControlBlock
-{
-    TaskState task_state;
-    int tid;
-    ProcessControlBlock* process;
-    TaskContext task_context;
-    u64 trap_cx_paddr;
-    u64 trap_cx_va;
-    u64 kstack;                 // 内核栈顶
-    u64 kstack_paddr;
-    u64 ustack;                 // 用户栈顶
-    int exit_code;
-    struct wait_queue *wait_queue;
-    struct wait_entry *wait_entry;
-    bool exit_requested;
-    bool wait_interruptible;
-    struct sleep_mutex *held_locks[MAX_HELD_LOCKS];
-    unsigned held_count;
-#if TIMEROS_IRQ_DEBUG
-    IrqState irq_state;
-#endif
-} TaskControlBlock;
-```
-
-使用一个位于`.bss`区的`TaskControlBlock`数组来存储所有线程的信息：
-
-``` c
-#define MAX_THREADS 32
-static TaskControlBlock tasks[MAX_THREADS];
-```
-
-使用一个全局静态变量来记录当前是在运行哪个线程：
-
-``` c
-static int current_slot = -1;
-```
-
-因此可以获取当前 CPU 正在运行的线程的 `TID`：
-
-```c
-TaskControlBlock *current_thread(void)
-{
-    return current_slot >= 0 ? &tasks[current_slot] : 0;
-}
-```
-
-#### 创建线程
-
-源码：`quard-star/os/src/task.c`，以下为 `app_init()` 的完整函数；依赖的类型、宏及其他函数见原文件。
-
-```c
-void app_init(void)
-{
-    ProcessControlBlock *p = &processes[0];
-    if (!p->used || !make_thread(p, p->entry, 0, 0)) panic("app_init: no thread");
-}
-```
-
-应用创建额外线程经 thread_create 验证用户 entry/return_stub 为可执行页，再调用 make_thread；主线程的创建入口已不接收 app_id。
-
-##### 分配 `TID` 和 `TCB`
-
-源码：`quard-star/os/src/task.c`，以下为 `make_thread()` 的完整函数；依赖的类型、宏及其他函数见原文件。
-
-```c
-static TaskControlBlock *make_thread(ProcessControlBlock *p, u64 entry, u64 arg, u64 return_stub)
-{
-    // 分配 TID 和 TCB
-    int tid = alloc_tid(p);
-    if (tid < 0) return 0;
-    TaskControlBlock *t = 0;
-    for (int i = 0; i < MAX_THREADS; i++)
-        if (tasks[i].task_state == UnInit) { t = &tasks[i]; break; }
-    if (!t) { p->tid_used[tid] = false; return 0; }
-    assert(!t->wait_entry && !t->wait_queue);
-    mutex_assert_unheld(t);
-    irq_assert_thread_clean(t);
-    memset(t, 0, sizeof(*t));
-    t->tid = tid;
-    t->process = p;
-
-    t->trap_cx_va = THREAD_TRAPFRAME(tid);
-    if (p->ustack_base > THREAD_TRAPFRAME(MAX_THREADS - 1) -
-                          (2 * MAX_THREADS + 2) * PAGE_SIZE) {
-        memset(t, 0, sizeof(*t));
-        p->tid_used[tid] = false;
-        return 0;
-    }
-    u64 stack_bottom = p->ustack_base + ((u64)tid * 2 + 1) * PAGE_SIZE;
-    t->ustack = stack_bottom + PAGE_SIZE;
-    if (t->ustack <= stack_bottom || t->ustack >= t->trap_cx_va - PAGE_SIZE ||
-        find_pte(&p->pagetable, floor_virts(virt_addr_from_size_t(stack_bottom))) ||
-        find_pte(&p->pagetable, floor_virts(virt_addr_from_size_t(t->trap_cx_va))))
-        goto fail;
-    PhysPageNum page = kalloc();
-    if (!page.value) goto fail;
-    t->trap_cx_paddr = phys_addr_from_phys_page_num(page).value;
-    page = kalloc();
-    if (!page.value) goto fail;
-    u64 user_stack_pa = phys_addr_from_phys_page_num(page).value;
-    page = kalloc();
-    if (!page.value) { kfree(floor_phys(phys_addr_from_size_t(user_stack_pa))); goto fail; }
-    t->kstack_paddr = phys_addr_from_phys_page_num(page).value;
-    u64 kstack_bottom = KSTACK((int)(t - tasks));
-    t->kstack = kstack_bottom + PAGE_SIZE;
-    if (PageTable_try_map(&p->pagetable, t->trap_cx_va, t->trap_cx_paddr, PTE_R | PTE_W) < 0) {
-        kfree(floor_phys(phys_addr_from_size_t(user_stack_pa)));
-        goto fail;
-    }
-    if (PageTable_try_map(&p->pagetable, stack_bottom, user_stack_pa, PTE_R | PTE_W | PTE_U) < 0) {
-        kfree(floor_phys(phys_addr_from_size_t(user_stack_pa)));
-        goto fail;
-    }
-    if (PageTable_try_map(&kernel_pagetable, kstack_bottom, t->kstack_paddr, PTE_R | PTE_W) < 0)
-        goto fail;
-    sfence_vma();
-    for (int i = 0; i < MAX_THREADS; i++) {
-        TaskControlBlock *other = &tasks[i];
-        if (other == t || other->process != p || other->task_state == UnInit) continue;
-        assert(other->trap_cx_va != t->trap_cx_va);
-        assert(other->trap_cx_paddr != t->trap_cx_paddr);
-        assert(other->ustack != t->ustack);
-        assert(other->kstack != t->kstack);
-    }
-    TrapContext *cx = (TrapContext *)t->trap_cx_paddr;
-    memset(cx, 0, sizeof(*cx));
-    cx->sstatus = (r_sstatus() & ~SSTATUS_SPP) | SSTATUS_SPIE;
-    cx->sepc = entry;
-    cx->sp = t->ustack;
-    cx->ra = return_stub;
-    cx->a0 = arg;
-    cx->kernel_satp = kernel_satp;
-    cx->kernel_sp = t->kstack;
-    cx->trap_handler = (u64)trap_handler;
-    t->task_context = tcx_init(t->kstack);
-    t->task_state = Ready;
-    p->live_threads++;
-    return t;
-fail:
-    if (t->kstack_paddr) kfree(floor_phys(phys_addr_from_size_t(t->kstack_paddr)));
-    if (t->trap_cx_paddr) {
-        uvmunmap(&p->pagetable, floor_virts(virt_addr_from_size_t(t->trap_cx_va)), 1, 0);
-        kfree(floor_phys(phys_addr_from_size_t(t->trap_cx_paddr)));
-    }
-    uvmunmap(&p->pagetable, floor_virts(virt_addr_from_size_t(stack_bottom)), 1, 1);
-    memset(t, 0, sizeof(*t));
-    p->tid_used[tid] = false;
-    return 0;
-}
-```
-
-TID 从当前进程 tid_used[] 分配，TCB 槽位从全局 tasks[MAX_THREADS] 分配；失败要同时归还两者。上方完整函数也包含下面几节描述的映射及回滚。
-
-##### 依据`TID`分配线程的`TRAPFRAME`
-
-定义 `THREAD_TRAPFRAME(tid)=TRAMPOLINE-(tid+1)*PAGE_SIZE`。同进程线程共享用户页表，各有一页 TrapFrame，映射权限 R/W **不带 U**，所以用户程序不能访问保存的内核信息。
-
-![分配线程的trapframe](./assets/分配线程的trapframe.png)
-
-##### 依据`TID`分配映射线程的用户栈
-
-`B=p->ustack_base` 来自 ELF 最高结束地址向上取整。用户栈底为 B+(2*tid+1)*4096，栈顶再加4096，间隔页不映射：
-
-| TID | 栈底 | 初始 SP |
-| --- | --- | --- |
-| 0 | B+4096 | B+8192 |
-| 1 | B+12288 | B+16384 |
-| 2 | B+20480 | B+24576 |
-
-make_thread 检查整个栈槽位空间、加法溢出和已有有效映射，使用 PageTable_try_map 建立栈与 TrapFrame。find_pte 已包含叶子 PTE_V 检查，空项不会误判为有效映射。
-
-![映射线程栈](./assets/映射线程栈.png)
-
-<img src="./assets/线程用户栈映射.png" alt="线程用户栈映射" style="zoom:80%;" />
-
-##### 初始化`TrapContext`
-
-TrapContext 在 TrapFrame 物理页内，sepc=用户入口、sp=用户栈顶、ra=线程返回桩、a0=线程参数；kernel_satp、kernel_sp、trap_handler 供跳板切换到内核。初始 sstatus 清 SPP、置 SPIE，sret 返回 U 模式。
-
-进入跳板时仍使用用户页表，所以 TrapFrame 必须映射在该页表中，但不带 U。sscratch 保存该页虚拟地址，交换后暂存用户 SP；恢复时重新填入 TrapFrame 地址。每个**进程**一套用户根页表，线程共享它，但各有 TrapFrame/栈。
-
-<img src="./assets/trapcontext布局.png" alt="trapcontext布局" style="zoom: 80%;" />
-
-##### 初始化`TaskContext`
-
-假设 CPU 正在运行线程 A，此时操作系统决定切换到线程 B。线程 A 和线程 B 的内核任务都需要保存自己的执行状态，否则线程 A 的内核任务下次恢复执行时，CPU 就不知道应该从哪里继续、使用哪个栈，以及此前保存的寄存器值是什么。因此每个线程的内核态任务都有一个 `TaskContext` 结构体：
-
-``` c
-/* S模式的任务上下文 */
-typedef struct TaskContext
-{
-	reg_t ra;	// 返回地址
-	reg_t sp;	// 栈指针
-    
-	reg_t s0;	//	s0 - s11 是 callee-saved registers，需要被调用者保存（调用完毕后进行恢复）
-	reg_t s1;
-	reg_t s2;
-	reg_t s3;
-	reg_t s4;
-	reg_t s5;
-	reg_t s6;
-	reg_t s7;
-	reg_t s8;
-	reg_t s9;
-	reg_t s10;
-	reg_t s11;
-}TaskContext;
-```
-
-初始化存储在 TCB 成员中的 `TaskContext`：它决定调度器第一次切换到这个任务时，从哪个内核执行位置开始：注意 首个任务的`task_ctx.ra = (reg_t)trap_return`，因此从临时任务切换到首个任务执行`ret`后，是**接着从`trap_return`执行**。
-
-```c
-static TaskContext tcx_init(u64 kstack_top)
-{
-    TaskContext cx;
-    memset(&cx, 0, sizeof(cx));
-    cx.ra = (reg_t)trap_return;
-    cx.sp = kstack_top;
-    return cx;
-}
-```
-
-#### 删除线程
-
-主要是**解除用户栈、内核栈、Trap 上下文的映射**：
-
-```c
-static void reap_thread(TaskControlBlock *t)
-{
-    ProcessControlBlock *p = t->process;
-    if (!p || t == current_thread()) panic("reap running thread");
-    reg_t sie = irq_save();
-    mutex_assert_unheld(t);
-    irq_assert_thread_clean(t);
-    assert(t->task_state == Zombie);
-    assert(!t->wait_entry && !t->wait_queue && !t->wait_interruptible);
-    wait_queue_remove(t);
-    u64 stack_bottom = t->ustack - PAGE_SIZE;
-    uvmunmap(&p->pagetable, floor_virts(virt_addr_from_size_t(stack_bottom)), 1, 1);
-    uvmunmap(&p->pagetable, floor_virts(virt_addr_from_size_t(t->trap_cx_va)), 1, 1);
-    uvmunmap(&kernel_pagetable, floor_virts(virt_addr_from_size_t(t->kstack - PAGE_SIZE)), 1, 1);
-    sfence_vma();
-    p->tid_used[t->tid] = false;
-    memset(t, 0, sizeof(*t));
-    irq_restore(sie);
-}
-```
-
-解除映射：
-
-```c
-void uvmunmap(PageTable* pt, VirtPageNum vpn, u64 npages, int do_free)
-{
-    PageTableEntry* pte;
-    u64 a;
-    for (a = vpn.value; a < vpn.value + npages; a++)
-    {
-        pte = find_pte(pt,virt_page_num_from_size_t(a));
-        if(pte !=0 )
-        {
-            if(do_free)
-            {
-                u64 phyaddr = PTE2PA(pte->bits);
-                PhysPageNum ppn = floor_phys(phys_addr_from_size_t(phyaddr));
-                kfree(ppn);
-            }
-            *pte = PageTableEntry_empty();
-        }
-    }
-}
-```
-
-## 内核地址空间映射管理
-
-### 内核虚拟地址空间结构
-
-![内核虚拟地址空间](./assets/内核虚拟地址空间.png)
-
-
-
-当前地址常量在 `address.h`：KERNBASE=`0x80200000`，PHYSTOP=KERNBASE+128 MiB=`0x88200000`。空闲区是整个内核结束向上对齐后到 PHYSTOP，不是“内核结束后固定127MB”，也不等于 QEMU 的全部1GiB RAM。内核 allocator 尚未从 DT memory/reserved-memory 节点动态推导可用 RAM；两份原始 DTB 落在此可分配区内，所以内核必须在 allocator 初始化前保存 owned_blob，后续查询只引用副本。
+<img src="./assets/内核可分配的物理空间.png" alt="内核可分配的物理空间" style="zoom: 80%;" />
 
 以下为当前 `os/os.ld` 完整脚本：
 
@@ -11573,80 +9753,477 @@ SECTIONS
 }
 ```
 
-### 初始化内存管理器
+## 跳板页
 
-了解完内存分布之后，就可以初始化内存了。**可用内存是从`kernelend`开始到`PHYSTOP`结束之间的大小，内核占据的`.text`代码段和`.data`数据段是不可用的**。在`address.c`中初始化可用内存：
+用户虚拟地址空间中的`trampoline`与内核虚拟地址空间中的`trampoline`映射到物理地址空间中相同的页。
+
+> __alltraps 切换 satp 到内核页表后，PC 仍按同一虚拟地址继续取指，执行 `sfence.vma、jr t1`。两套页表必须把这段跳板代码所在虚拟页映射到相同物理页，从而跨页表切换连续执行。
+
+位于跳板页的内容为：
+
+ ``` assembly
+ .section .text.trampoline
+ 
+ # __alltraps 函数
+ .globl __alltraps
+ .align 3
+ __alltraps:
+ 
+ ...
+ 
+     # 从 TrapContext 依次取出 kernel_satp、trap_handler
+     ld t0, 34*8(sp)
+     ld t1, 36*8(sp)
+ 
+     # 最后采用内核栈 sp
+     ld sp, 35*8(sp)
+ 
+     # 切换到内核页表，刷新地址翻译缓存
+     csrw satp, t0
+     sfence.vma
+     
+     # 跳转到 trap_handler()
+     jr t1
+ 
+ 
+ 
+ # __restore 函数
+ .globl __restore
+ .align 3
+ __restore:
+ ...
+ ```
+
+## SV39 分页
+
+为了方便实现虚拟页面到物理页帧的地址转换，我们给每个**虚拟页面**和**物理页帧**一个编号，分别称为 **虚拟页号** (VPN, Virtual Page Number) 和 **物理页号** (PPN, Physical Page Number)**（ 页号 * pagesize(4KB) + 页内偏移就是地址 ）** 。
+
+每个应用都有一个表示地址映射关系的页表 (Page Table) ，记录了该应用每个虚拟页面映射到物理内存中的哪个物理页帧。每个物理页号（PPN）在 整个物理地址空间内是唯一的。
+
+如果将页表看成一个键值对，其键的类型为虚拟页号，值的类型则为物理页号。当 MMU 进行地址转换的时候，虚拟地址会分为两部分（虚拟页号 + 页内偏移），**MMU首先找到虚拟地址所在虚拟页面的页号，然后查当前应用的页表，根据虚拟页号找到下级页表（或物理地址）的物理页号（*4kb 也就得到了物理地址）**；最后按照虚拟地址的页内偏移，给物理页号对应的物理页帧的起始地址加上一个偏移量，这就得到了实际访问的物理地址。
+
+### `satp` 寄存器
+
+<img src="./assets/satp寄存器.png" alt="satp寄存器" style="zoom:80%;" />
+
+当 `MODE` 设置为 `0 `的时候，代表S/U 地址翻译关闭；访问仍受 PMP/PMA 等物理保护规则约束；而**设置为 `8` 的时候**，**SV39 分页机制被启用**，通常的 S/U 取指和访存使用 Sv39 虚拟地址，有效虚拟地址还要求 bit63..39 全等于 bit38；转换后支持的物理地址宽度上限为56位，实际硬件还可更窄；否则则会触发异常，这体现了分页机制的内存保护能力。
+
+> Sv39 有512 GiB的规范地址空间，分布在符号扩展后的低/高半区。本内核的 MAXVA 刻意只取低半区上限 `1UL<<38`（256 GiB），不是 `1UL<<39`，而 `56` 位的物理地址在理论上甚至可以访问一块大小比这个地址空间的还高出几个数量级的物理内存。但是实际上无论是虚拟地址还是物理地址，真正有意义、能够通过 MMU 的地址转换或是 CPU 内存控制单元的检查的地址仅占其中的很小一部分，因此它们的理论容量上限在目前都没有实际意义。
+
+### `PageTableEntry`：页表项
+
+页表项（PTE, Page Table Entry）是一个**`64bit`的数据**，其低 10 位存储的是下级物理页的**属性和标志位**，`[53:10]` 共 44 位存储的是下级页表或映射的**物理页号**。
+
+#### 页表属性
+
+<img src="./assets/页表项.png" alt="页表项" style="zoom: 80%;" />
+
+
+
+``` c
+/* 定义页表项 */
+typedef struct  
+{
+    uint64_t bits;
+}PageTableEntry;
+
+
+// 定义位掩码常量
+#define PTE_V (1 << 0)   //有效位
+#define PTE_R (1 << 1)   //可读属性
+#define PTE_W (1 << 2)   //可写属性
+#define PTE_X (1 << 3)   //可执行属性
+#define PTE_U (1 << 4)   //用户访问模式
+#define PTE_G (1 << 5)   //全局映射
+#define PTE_A (1 << 6)   //访问标志位
+#define PTE_D (1 << 7)   //脏位
+```
+
+#### 页表操作函数
 
 ```c
-void frame_alloctor_init()
+// 创建页表项
+static PageTableEntry PageTableEntry_new(PhysPageNum ppn, uint8_t flags)
 {
-    // 初始化时 kernelend 需向上取整
-    StackFrameAllocator_new(&FrameAllocatorImpl);
-    StackFrameAllocator_init(&FrameAllocatorImpl, \
-            ceil_phys(phys_addr_from_size_t((u64)kernelend)), \
-            ceil_phys(phys_addr_from_size_t(PHYSTOP)));
+    return (PageTableEntry){.bits = (ppn.value << 10) | flags};
+}
+
+// 页表项是否合法
+static bool PageTableEntry_is_valid(const PageTableEntry *entry)
+{
+    return (entry->bits & PTE_V) != 0;
+}
+
+// 获取页表项的页号
+static PhysPageNum PageTableEntry_ppn(const PageTableEntry *entry)
+{
+    return (PhysPageNum){.value = (entry->bits >> 10) & ((1UL << PPN_WIDTH_SV39) - 1)};
 }
 ```
 
-### 恒等映射内核段
+### `PageTable`：页表与地址转换流程
 
-内核 RAM 从 KERNBASE 到 PHYSTOP 恒等映射；text 为 R/X，etext 之后含 rodata/data/BSS 和可用 RAM 为 R/W，因此当前 rodata 没有独立只读保护。设备 MMIO 按 board 资源快照映射，trampoline 则是高虚拟地址映射到低处的同一物理代码页，**不是恒等映射**：
+#### 地址转换
+
+<img src="./assets/地址格式与组成.png" alt="地址格式与组成" style="zoom: 67%;" />
+
+![为什么39](./assets/为什么39.png)
+
+> 多级页表可以节约内存空间，按需分配。
+>
+
+每一页大小为 4KB，每一个页表项大小为 8 字节（64位），因此每一页可以容纳 512 个页表项（最大值0x1ff），刚好 9 位，**因此虚拟地址的每 9 位在每一级页表（一页大小）中一定有对应的页表项**。
+
+> 物理地址由：物理页号（44位，左移12位就相当于 × 4KB） + 页内偏移（12位）组成。
+>
+
+<img src="./assets/虚实地址映射.png" alt="虚实地址映射" style="zoom:67%;" />
+
+- 首先**从`satp`寄存器**的低 44 位取出此进程的根页表的**物理页号**，`× PAGESIZE(4KB)`后得到自己的 根页表的物理地址，通过虚拟地址的`vpn[2]`（9位） 键对值配对找到 2 级页表的物理页号。
+- 将 2 级页表的物理页号`× PAGESIZE(4KB)`后得到自己的 2 级页表的物理地址，通过虚拟地址的`vpn[1]`进行键对值匹配找到 1 级页表的物理页号。
+- 将 1 级物理页表号`× PAGESIZE(4KB)`后得到自己的 1 级页表的物理地址，通过虚拟地址的`vpn[0]`进行键对值匹配得到物理地址的页号。
+- 将实际物理页号`× PAGESIZE(4KB) + 12位的offset`就得到了最终的物理地址。
+
+#### `PageTable`：页表
+
+``` c
+typedef struct {
+    PhysPageNum root_ppn; // 根页表的物理页号
+}PageTable;
+```
+
+#### `PageTable_free()`：递归释放页表
+
+> 逐 PTE 释放页表。
+
+``` c
+void PageTable_free(PageTable* pt)
+{
+    for (int i = 0; i < 512; i++)
+    {
+        PageTableEntry* pte =  &get_pte_array(pt->root_ppn)[i];
+        if((pte->bits & PTE_V) && (pte->bits & (PTE_R|PTE_W|PTE_X)) == 0)
+        {
+            PageTable child = {.root_ppn = PageTableEntry_ppn(pte)};
+            PageTable_free(&child);
+            pte->bits = 0;
+        }
+        else if(pte->bits & PTE_V)
+        {
+            panic("PageTable_free: leaf");
+        }
+    }
+    kfree(pt->root_ppn);
+}
+```
+
+
+
+#### `find_pte_create()`：页表查找（存在空 PTE 则创建）
+
+**从根页表开始遍历，如果当前级页表中没有对应的 pte，就分配一页内存，然后创建 PTE 映射。**
+
+``` c
+/* 按照 9 位划分，拿到虚拟页号的三级索引，按照从高到低的顺序返回 */
+void indexes(VirtPageNum vpn, size_t *result) 
+{
+    size_t idx[3];
+    for (int i = 2; i >= 0; i--) {  // idx[0]是高地址位
+        idx[i] = vpn.value & 0x1ff;   // 00000001_11111111 = 0x1ff
+        vpn.value >>= 9;
+    }
+	
+    // result[0] 是最高的 9 位
+    for (int i = 0; i < 3; i++) {
+        result[i] = idx[i];
+    }
+}
+
+// 页表查找（存在空 PTE 则创建）
+PageTableEntry* find_pte_create(PageTable* pt,VirtPageNum vpn)
+{
+    // 拿到虚拟页号的三级索引，保存到idx数组中
+    size_t idx[3];
+    indexes(vpn, idx);
+
+    // 找到根页表的所在物理页
+    PhysPageNum ppn = pt->root_ppn;
+
+    // 从根页表开始遍历，如果当前级页表中没有对应的 pte，就分配一页内存，然后创建 PTE 映射
+    for (int i = 0; i < 3; i++)
+    {
+        //拿到具体的 PTE
+        PageTableEntry* pte =  &get_pte_array(ppn)[idx[i]];
+
+            // 找到了最终的 PTE
+            if (i == 2) {
+                return pte;
+            }
+        
+            //如果对应索引的 PTE 为空
+            if (!PageTableEntry_is_valid(pte)) {
+                // 分配一页物理内存作为下级页表
+                PhysPageNum frame =  kalloc();
+               // 在当前页新建这个索引的 PTE，将分配的内存地址写入这个 PTE
+               *pte =  PageTableEntry_new(frame,PTE_V);
+            }
+
+            //取出下级页表的物理页号
+            ppn = PageTableEntry_ppn(pte);
+    }
+    return NULL;
+}
+```
+
+####  `find_pte()`：页表查找（存在空 PTE 则 NULL）
+
+``` c
+// 页表查找：查找有效页表项，未找到返回 NULL
+PageTableEntry* find_pte(PageTable* pt, VirtPageNum vpn)
+{
+    // 拿到虚拟页号的三级索引，保存到idx数组中
+    size_t idx[3];
+    indexes(vpn, idx);
+
+    // 找到根页表
+    PhysPageNum ppn = pt->root_ppn;
+    //从根节点开始遍历，如果没有索引对应的 PTE，就返回空
+    for (int i = 0; i < 3; i++)
+    {
+        //拿到具体的页表项
+        PageTableEntry* pte =  &get_pte_array(ppn)[idx[i]];
+
+        //如果此项页表为空, 返回 NULL
+        if (!PageTableEntry_is_valid(pte)) {
+            return NULL;
+        }
+
+        // 找到了
+        if (i == 2) {
+            return pte;
+        }
+
+        // 从找到的 PTE 取出下级页表的物理页号
+        ppn = PageTableEntry_ppn(pte);
+    }
+    return NULL;
+}
+```
+
+### 映射页
+
+#### `valid_map_range()`：检查虚拟 / 物理页
+
+``` c
+static bool valid_map_range(VirtPageNum vpn, PhysPageNum ppn, size_t npages)
+{
+    const u64 vpn_limit = MAXVA / PAGE_SIZE;
+    const u64 ppn_limit = 1ULL << PPN_WIDTH_SV39;
+    return npages && vpn.value < vpn_limit && ppn.value < ppn_limit &&
+           npages <= vpn_limit - vpn.value && npages <= ppn_limit - ppn.value;
+}
+```
+
+#### `PageTable_map()`：映射页
+
+``` c
+// 逐页映射
+void PageTable_map(PageTable* pt, VirtPageNum vpn, PhysPageNum ppn, size_t npages, uint8_t flags)
+{
+    if (!pt->root_ppn.value || !valid_map_range(vpn, ppn, npages))
+        panic("PageTable_map: invalid range or root");
+
+    // 逐页映射，先依据虚拟页找到对应的 PTE,然后在这个 PTE 中写入 物理页 的地址
+    for (size_t i = 0; i < npages; ++i, ++vpn.value, ++ppn.value) {
+        PageTableEntry *pte = find_pte_create(pt, vpn);
+        assert(!PageTableEntry_is_valid(pte));
+        *pte = PageTableEntry_new(ppn, PTE_V | flags);
+    }
+}
+```
+
+#### `PageTable_unmap()`：解除单页映射
+
+**找到虚拟页地址最后的 PTE，把有效位置 0**。
 
 ```c
+int PageTable_unmap(PageTable* pt, VirtPageNum vpn, PhysPageNum* old_ppn)
+{
+    if (!pt->root_ppn.value || vpn.value >= MAXVA / PAGE_SIZE)
+        return -1;
+
+    // 找到虚拟页地址最后的 PTE，把有效位置 0
+    PageTableEntry *pte = find_pte(pt, vpn);
+    if (!pte)
+        return -1;
+
+    PhysPageNum ppn = PageTableEntry_ppn(pte);
+    pte->bits = 0;
+
+    // 当前核切换页表时会刷新 TLB。若正在使用此页表，必须在物理页复用前刷新。
+    if (r_satp() == MAKE_SATP(pt->root_ppn.value))
+        sfence_vma();
+
+    // 返回这次解除对应的物理页号
+    if (old_ppn)
+        *old_ppn = ppn;
+
+    return 0;
+}
+```
+
+#### `PageTable_unmap_free()`：解除单页映射并释放
+
+```c
+// 解除单虚拟页映射并释放
+int PageTable_unmap_free(PageTable* pt, VirtPageNum vpn)
+{
+    PhysPageNum ppn;
+    if (PageTable_unmap(pt, vpn, &ppn) < 0)
+        return -1;
+
+    kfree(ppn);
+    return 0;
+}
+```
+
+#### `PageTable_try_map()`：可失败的单页映射
+
+**允许映射失败，并且失败时能够回滚本次分配的页表内存，保留原有映射。**
+
+``` c
+/* 可失败的单页映射；失败时回滚本次创建的页表层级。 */
+int PageTable_try_map(PageTable* pt, VirtPageNum vpn, PhysPageNum ppn, uint8_t flags)
+{
+    if (!pt->root_ppn.value || !ppn.value || !valid_map_range(vpn, ppn, 1))
+        return -1;
+
+    // 获取虚拟地址的三级索引
+    size_t idx[3];
+    indexes(vpn, idx);
+
+    // 记录回滚记录
+    PhysPageNum table_ppn = pt->root_ppn;
+    PageTableEntry *created[2] = {0, 0};
+
+    for (int level = 0; level < 2; level++) {
+        // 找到当前页表项
+        PageTableEntry *pte = &get_pte_array(table_ppn)[idx[level]];
+
+        if (!PageTableEntry_is_valid(pte)) {
+            PhysPageNum child = kalloc();
+            if (!child.value)
+                goto rollback;
+            *pte = PageTableEntry_new(child, PTE_V);
+            created[level] = pte;
+        }
+        table_ppn = PageTableEntry_ppn(pte);
+    }
+
+    PageTableEntry *leaf = &get_pte_array(table_ppn)[idx[2]];
+    if (PageTableEntry_is_valid(leaf))
+        goto rollback;
+    *leaf = PageTableEntry_new(ppn, PTE_V | flags);
+    return 0;
+
+rollback:
+    // 从下往上撤销本次新建的页表，保留原有映射。
+    for (int j = 1; j >= 0; --j) {
+        if (!created[j])
+            continue;
+        PhysPageNum child = PageTableEntry_ppn(created[j]);
+        created[j]->bits = 0;
+        kfree(child);
+    }
+    return -1;
+}
+```
+
+# 内核地址空间管理
+
+## 内核虚拟地址空间分布
+
+``` c
+//内核开始地址
+#define KERNBASE 0x80200000L
+
+// Sv39的最大地址空间 512G
+#define MAXVA (1L << (9 + 9 + 9 + 12 - 1))
+
+//跳板页开始位置
+#define TRAMPOLINE (MAXVA - PAGE_SIZE)
+```
+
+
+
+<img src="./assets/内核虚拟地址空间分布.png" alt="内核虚拟地址空间分布" style="zoom: 25%;" />
+
+
+## 恒等映射内核段
+
+<img src="./assets/内核虚拟地址与物理地址映射.png" alt="内核虚拟地址与物理地址映射" style="zoom: 20%;" />
+
+内核 RAM 从 `KERNBASE` 到 `PHYSTOP` 恒等映射；`text` 为 R/X，`etext` 之后含 `rodata/data/BSS` 和可用 RAM 为 R/W，因此当前 `rodata` 没有独立只读保护。设备 MMIO 按 board 资源快照映射，`trampoline` 则是高虚拟地址映射到低处的同一物理代码页，**不是恒等映射**：
+
+```c
+extern char etext[], erodata[];
+extern char trampoline[];
+//内核开始地址
+#define KERNBASE 0x80200000L
+//物理地址结束地址
+#define PHYSTOP (KERNBASE + 128*1024*1024)
+
+
 PageTable kvmmake(void)
 {
+    // 分配一页物理页用作内核根页表
     PageTable pt;
     PhysPageNum root_ppn =  kalloc();
-    pt.root_ppn = root_ppn;
+    pt.root_ppn          = root_ppn;
 
-    // map kernel text executable and read-only.
-    PageTable_map(&pt,virt_addr_from_size_t(KERNBASE),phys_addr_from_size_t(KERNBASE), \
-                    (u64)etext-KERNBASE , PTE_R | PTE_X ) ;
-    // map kernel data and the physical RAM we'll make use of. 
-    PageTable_map(&pt,virt_addr_from_size_t((u64)etext),phys_addr_from_size_t((u64)etext ), \
-                    PHYSTOP - (u64)etext , PTE_R | PTE_W ) ;
-    // Mapping and probing share the prepared board resource snapshot.
-    PageTable_map(&pt, virt_addr_from_size_t(board_plic.base), phys_addr_from_size_t(board_plic.base),
-                    board_plic.size, PTE_R | PTE_W);
-    for (unsigned i = 0; i < board_device_count; ++i) {
-        const BoardResource *r = &board_resources[i];
-        PageTable_map(&pt, virt_addr_from_size_t(r->base), phys_addr_from_size_t(r->base),
-                      r->size, PTE_R | PTE_W);
+    // os.ld 将 etext 和 erodata 对齐到 4 KiB，内核各段采用恒等映射。
+    PhysPageNum kernel_start = floor_phys((PhysAddr){KERNBASE});
+    PhysPageNum text_end     = floor_phys((PhysAddr){(u64)etext});
+    PhysPageNum rodata_end   = floor_phys((PhysAddr){(u64)erodata});
+    PhysPageNum kernel_end   = floor_phys((PhysAddr){PHYSTOP});
+
+    // 恒等映射: .text、.rodata和.data、以及 物理页管理区
+    PageTable_map(&pt, (VirtPageNum){kernel_start.value}, kernel_start,
+                  text_end.value - kernel_start.value, PTE_R | PTE_X);
+    PageTable_map(&pt, (VirtPageNum){text_end.value}, text_end,
+                  rodata_end.value - text_end.value, PTE_R);
+    PageTable_map(&pt, (VirtPageNum){rodata_end.value}, rodata_end,
+                  kernel_end.value - rodata_end.value, PTE_R | PTE_W);
+
+    // Mapping and probing share the immutable platform resource snapshot.
+    for (unsigned i = 0; i < platform_device_count(); ++i) {
+        PlatformDevice *p = platform_device_at(i);
+        for (unsigned j = 0; j < p->resource_count; ++j) {
+            const DeviceResource *r = &p->resources[j];
+            if (r->type != RESOURCE_MMIO)
+                continue;
+
+            PhysPageNum first = floor_phys((PhysAddr){r->mmio.base});
+            PhysPageNum end   = ceil_phys((PhysAddr){r->mmio.base + r->mmio.size});
+            
+            for (PhysPageNum ppn = first; ppn.value < end.value; ++ppn.value) {
+                VirtPageNum vpn  = {ppn.value};
+                if (!find_pte(&pt, vpn))
+                    PageTable_map(&pt, vpn, ppn, 1, PTE_R | PTE_W);
+            }
+        }
     }
-    // map the trampoline for trap entry/exit to the highest virtual address in the kernel.
-    PageTable_map(&pt, virt_addr_from_size_t(TRAMPOLINE), phys_addr_from_size_t((u64)trampoline), \
-                    PAGE_SIZE, PTE_R | PTE_X );
+    platform_mark_mapped();
+    
+    // 映射跳板页
+    PageTable_map(&pt, floor_virts((VirtAddr){TRAMPOLINE}),
+                  floor_phys((PhysAddr){(u64)trampoline}), 1, PTE_R | PTE_X);
 
     return pt;
 }
 ```
 
-### 依据`TID`分配映射线程的内核栈
-
-<img src="./assets/线程内核栈映射.png" alt="线程内核栈映射" style="zoom:67%;" />
-
-在 make_thread 中依据 **TCB 在全局 tasks[] 中的槽号** 分配线程内核栈（不能用进程内部 TID，否则不同进程会重叠），注意是**在内核的虚拟地址空间中的`TRAMPOLINE`页下分配，使用内核根页表**：
-
-``` c
-//跳板页开始位置
-#define TRAMPOLINE (MAXVA - PAGE_SIZE)
-//计算应用内核栈的地址，每个应用的内核栈下都有一个无效的守卫页
-#define KSTACK(p) (TRAMPOLINE - ((p)+1)* 2*PAGE_SIZE)
-
-u64 kstack_bottom = KSTACK((int)(t - tasks));
-t->kstack = kstack_bottom + PAGE_SIZE;
-
-page = kalloc();
-if (!page.value) { kfree(floor_phys(phys_addr_from_size_t(user_stack_pa))); goto fail; }
-t->kstack_paddr = phys_addr_from_phys_page_num(page).value;
-
-if (PageTable_try_map(&kernel_pagetable, kstack_bottom, t->kstack_paddr, PTE_R | PTE_W) < 0)
-    goto fail;
-
-sfence_vma();
-```
-
-开启SV39的分页模式，只需要去写`satp`寄存器的值就好了，设置为`sv39`分页模式，然后将`root_ppn`写入。（这里有快表的使用）
+开启 SV39 的分页模式，只需要去写`satp`寄存器的值就好了，设置为`sv39`分页模式，然后将`root_ppn`写入。（这里有快表的使用）
 
 ```c
 void kvminithart()
@@ -11661,16 +10238,890 @@ void kvminithart()
 ```
 
 
-页表规范见 [RISC-V Supervisor ISA 的 Sv39](https://docs.riscv.org/reference/isa/v20240411/priv/supervisor.html)。写 satp 负责选择页表，sfence.vma 同步地址翻译；跳板和 TrapFrame 都是 S 代码使用的映射，即使位于用户页表也不带 U 权限。本实现没有缺页按需分配、swap 或通用大页支持。
+写 satp 负责选择页表，sfence.vma 同步地址翻译；跳板和 TrapFrame 都是 S 代码使用的映射，即使位于用户页表也不带 U 权限。本实现没有缺页按需分配、swap 或通用大页支持。
+
+# 进程
+
+## 用户态虚拟地址空间分布
+
+`ustack_base` 在加载 ELF 时确定：`load_elf() `找出所有 `PT_LOAD `段的最高结束地址 `max_end_va`，将它向上按页对齐，然后赋给 `proc->ustack_base`。
+
+![用户态地址空间分布](./assets/用户态地址空间分布.png)
+
+## PCB：进程控制块
+
+```c
+// 进程控制块
+typedef struct ProcessControlBlock {
+    // 进程身份
+    int pid;
+    struct ProcessControlBlock *parent;
+
+    // 内存管理
+    PageTable pagetable;
+    u64 base_size;   // ELF 映射区结束地址（页对齐）
+    u64 ustack_base; // 各线程用户栈槽位的基址
+    u64 entry;
+
+    // 线程管理
+    int live_threads;
+    bool tid_used[MAX_THREADS]; // 分配进程中的 tid
+
+    // 生命周期
+    bool used; // 判断这个 PCB 在进程表中是否使用
+    int exit_code;
+    bool zombie;
+    bool exiting;
+    bool cleanup_done;
+
+    // 共享资源
+    WaitQueue child_exit_wait;
+    OpenFile *fds[MAX_FD];
+
+} ProcessControlBlock;
+```
+
+## 进程管理
+
+### 静态数组
+
+``` c
+static ProcessControlBlock processes[MAX_TASKS];
+```
+
+### `procinit()`：进程初始化
+
+``` c
+void procinit(void)
+{
+    memset(processes, 0, sizeof(processes));
+    nextpid = 0;
+}
+```
+
+### `allocproc()`：分配一个进程
+
+``` c
+// 分配一个进程
+ProcessControlBlock *allocproc(void)
+{
+    // 遍历进程表
+    for (int i = 0; i < MAX_TASKS; i++) {
+        // 找到一个空闲的 PCB
+        ProcessControlBlock *p = &processes[i];
+        if (p->used)
+            continue;
+        memset(p, 0, sizeof(*p));
+
+        // 分配根页表
+        if (new_pagetable(&p->pagetable) < 0)
+            return 0;
+        p->pid = nextpid++;
+        p->used = true;
+
+        // 初始化子进程等待队列
+        wait_queue_init(&p->child_exit_wait);
+
+        // 初始化文件描述符表
+        fs_fd_init(p);
+
+        return p;
+    }
+    return 0;
+}
+```
+
+### `freeproc()`：释放一个进程
+
+```c
+// 释放一个进程
+void freeproc(ProcessControlBlock *p)
+{
+    if (!p || !p->used || p == current_proc())
+        panic("freeproc: active");
+
+    // 进入临界区
+    reg_t sie = irq_save();
+
+    // 确认释放完毕互斥锁
+    for (unsigned i = 0; i < MAX_THREADS; ++i) {
+        TaskControlBlock *t = task_at(i);
+        if (t->process == p)
+            mutex_assert_unheld(t);
+    }
+    assert(p->zombie && p->cleanup_done && p->live_threads == 0);
+
+    // 释放线程
+    for (unsigned i = 0; i < MAX_THREADS; ++i) {
+        TaskControlBlock *t = task_at(i);
+        if (t->process == p)
+            reap_thread(t);
+    }
+
+    // 释放页表
+    proc_freepagetable(&p->pagetable, p->base_size);
+    memset(p, 0, sizeof(*p));
+
+    irq_restore(sie);
+}
+```
+
+### `current_proc()`：获取当前线程的进程
+
+``` c
+ProcessControlBlock *current_proc(void)
+{
+    TaskControlBlock *t = current_thread();
+    return t ? t->process : 0;
+}
+```
+
+## 系统调用
+
+### `can_fork_or_exec()`：只允许主线程
+
+``` c
+static bool can_fork_or_exec(ProcessControlBlock *p)
+{
+    // 当前进程只允许存在 0 号主线程
+    if (p->exiting || current_thread()->tid != 0 || p->live_threads != 1)
+        return false;
+
+    for (int tid = 1; tid < MAX_THREADS; ++tid)
+        if (p->tid_used[tid])
+            return false;
+
+    return true;
+}
+```
+
+### `sys_fork()`系统调用
+
+`sys_fork()` 是**复制父进程地址空间并创建子进程和主线程，并让父子进程从同一个位置继续执行**的操作。用户态 `sys_fork()` 发出编号为 `__NR_clone` 的 `ecall`，内核将它分派给 `do_fork()`。
+
+```c
+int sys_fork()
+{
+    return syscall(__NR_clone,0,0,0);
+}
+```
+
+#### 继承父进程 PCB 的程序映射
+
+``` c
+int do_fork(void)
+{
+    // 获取当前进程 PCB 和线程 TCB
+    ProcessControlBlock *parent = current_proc();
+    TaskControlBlock *old       = current_thread();
+    if (!can_fork_or_exec(parent))
+        return -1;
+
+    // 给子进程分配 PCB
+    ProcessControlBlock *child = allocproc();
+    if (!child)
+        return -1;
+
+    // 继承父进程 PCB 的程序映射
+    child->base_size   = parent->base_size;
+    child->ustack_base = parent->ustack_base;
+    child->entry       = parent->entry;
+    
+    if (uvmcopy(&parent->pagetable, &child->pagetable, child->base_size) < 0)
+        goto fail;
+```
+
+#### 继承主线程及用户栈
+
+``` c
+    // 继承主线程的用户栈
+    TaskControlBlock *newt = make_thread(child, child->entry, 0, 0, old->priority);
+    if (!newt)
+        goto fail;
+    PageTableEntry *src = find_pte(&parent->pagetable,
+                                   floor_virts(virt_addr_from_size_t(old->ustack - PAGE_SIZE)));
+    PageTableEntry *dst = find_pte(
+        &child->pagetable, floor_virts(virt_addr_from_size_t(newt->ustack - PAGE_SIZE)));
+    memcpy((void *)PTE2PA(dst->bits), (void *)PTE2PA(src->bits), PAGE_SIZE);
+```
+
+#### 从同一个`ecall`返回
+
+``` c
+    // 子进程从同一个 ecall 返回，返回值为 0，并使用自己的内核栈。
+    TrapContext *cx = (TrapContext *)newt->trap_cx_paddr;
+    memcpy(cx, (void *)old->trap_cx_paddr, sizeof(*cx));
+    cx->a0 = 0;
+    cx->kernel_sp = newt->kstack;
+
+    child->parent = parent;
+    fs_fd_clone(child, parent);
+    return child->pid;
+
+fail:
+    assert(child != current_proc() && !child->live_threads);
+    fs_fd_close_all(child);
+    proc_freepagetable(&child->pagetable, child->base_size);
+    memset(child, 0, sizeof(*child));
+    return -1;
+}
+```
+
+### `sys_exec()`系统调用
+
+用户程序调用 `sys_exec("user_shell")` 时，`sys_exec` 把系统调用号 `221` 放入 RISC-V 的 `a7`，把程序名指针放入 `a1`，然后执行 `ecall`。
+
+```c
+int sys_exec(char* name)
+{
+    return syscall(__NR_execve,0,(reg_t)name,0);
+}
+```
+
+陷入内核后，`trap_handler()`先将保存的 `sepc` 加 4，跳过 `ecall` 指令；`__SYSCALL()`再按调用号分派。分派器用 `user_name(arg2, name)` 逐字节复制有界程序名，再调用 `exec(name)`，不是直接解引用用户地址。
+
+```c
+/* 节选 os/src/syscall.c::__SYSCALL 的 exec 分支 */
+case __NR_execve:
+    return user_name(arg2, name) < 0 ? (u64)-1 : (u64)(long)exec(name);
+```
+
+#### 依据`app_name`查找 ELF 文件
+
+当前从 easy-fs 根目录按名字 `efs_lookup()` 获取 inode，再调用 `load_elf()`；旧的 `AppMetadata/get_app_data_by_name()` 内嵌应用表不参与现有实现。此段查找在 FS 锁下完成。
+
+#### 替换应用程序
+
+```c
+int exec(const char *name)
+{
+    ProcessControlBlock *p = current_proc();
+    TaskControlBlock *t = current_thread();
+    if (p->exiting || !sole_main_thread(p) || fs_lock_interruptible() < 0) return -1;
+    LoadedImage image = {0};
+    efs_u32 inode;
+    int loaded = -1;
+    if (efs_lookup(fs_instance(), name, &inode) == 0 &&
+        new_pagetable(&image.pagetable) == 0)
+        loaded = load_elf(inode, &image);
+    fs_unlock(); /* No full image rollback, stack work or commit under FS. */
+    if (loaded < 0) goto fail_image;
+#ifdef TIMEROS_SCHED_SELFTEST
+    if (test_exec_stack_action) test_exec_stack_action();
+#endif
+
+    u64 new_stack = image.ustack_base + PAGE_SIZE;
+    PhysPageNum stack_page = {.value = 0};
+    bool stack_mapped = false, trap_mapped = false;
+    stack_page = kalloc();
+    if (!stack_page.value || new_stack + PAGE_SIZE >= t->trap_cx_va) goto fail_stack;
+    if (PageTable_try_map(&image.pagetable, new_stack,
+            phys_addr_from_phys_page_num(stack_page).value, PTE_R | PTE_W | PTE_U) < 0)
+        goto fail_stack;
+    stack_mapped = true;
+    if (PageTable_try_map(&image.pagetable, t->trap_cx_va,
+            t->trap_cx_paddr, PTE_R | PTE_W) < 0) goto fail_stack;
+    trap_mapped = true;
+#ifdef TIMEROS_SCHED_SELFTEST
+    if (test_exec_precommit_action && test_exec_precommit_action()) goto fail_stack;
+#endif
+    if (t->exit_requested) goto fail_stack;
+    PageTable old_pt = p->pagetable;
+    u64 old_size = p->base_size, old_stack = t->ustack - PAGE_SIZE;
+    p->pagetable = image.pagetable;
+    p->base_size = image.base_size;
+    p->ustack_base = image.ustack_base;
+    p->entry = image.entry;
+    t->ustack = new_stack + PAGE_SIZE;
+    TrapContext *cx = (TrapContext *)t->trap_cx_paddr;
+    memset(cx, 0, sizeof(*cx));
+    cx->sstatus = (r_sstatus() & ~SSTATUS_SPP) | SSTATUS_SPIE;
+    cx->sepc = p->entry;
+    cx->sp = t->ustack;
+    cx->kernel_satp = kernel_satp;
+    cx->kernel_sp = t->kstack;
+    cx->trap_handler = (u64)trap_handler;
+    uvmunmap(&old_pt, floor_virts(virt_addr_from_size_t(old_stack)), 1, 1);
+    uvmunmap(&old_pt, floor_virts(virt_addr_from_size_t(t->trap_cx_va)), 1, 0);
+    proc_freepagetable(&old_pt, old_size);
+    return 0;
+
+fail_stack:
+    if (trap_mapped)
+        uvmunmap(&image.pagetable, floor_virts(virt_addr_from_size_t(t->trap_cx_va)), 1, 0);
+    if (stack_mapped)
+        uvmunmap(&image.pagetable, floor_virts(virt_addr_from_size_t(new_stack)), 1, 1);
+    else if (stack_page.value) kfree(stack_page);
+fail_image:
+    if (image.pagetable.root_ppn.value) proc_freepagetable(&image.pagetable, image.base_size);
+    return -1;
+}
+```
+
+`exec()` 只允许唯一存活且无其他未回收线程的 TID 0 调用。它先在临时 LoadedImage 中加载 ELF，建立新栈和对现有 TrapFrame 的借用映射，检查退出请求后再提交。提交前任何失败都只清理新映射，旧程序继续运行并得到 -1；借用的 TrapFrame 必须以 do_free=0 解除，不能误释放。
+
+提交后重置同一 TrapContext 的用户 PC、SP 和内核字段，释放旧用户映射；PID、当前 TCB 和 fd 仍属于同一进程。没有实现 argv/envp。`load_elf()` 的段验证与零页策略见内存管理章节。
+
+### `sys_exit()`系统调用
+
+此系统调用目的是：**退出当前进程**。
+
+把退出码放入`a0`，通过`ecall`进入内核态。系统调用分派随后调用`void exit_current_and_run_next(u64 exit_code)`。
+
+```c
+int sys_exit(u64 exit_code)
+{
+    return syscall(__NR_exit,exit_code,0,0);
+}
+```
+
+#### 如果是 0 号进程
+
+PID 0 充当 init/shell，整体退出请求禁止针对它；最后一个线程退出也会 panic，避免失去收养孤儿和回收子进程的主体。普通子进程整体退出由以下函数发起：
+
+源码：`quard-star/os/src/task.c`，以下为 `exit_current_and_run_next()` 的完整函数；依赖的类型、宏及其他函数见原文件。
+
+```c
+void exit_current_and_run_next(u64 exit_code)
+{
+    intr_off();
+    TaskControlBlock *self = current_thread();
+    mutex_assert_unheld(self);
+    irq_assert_thread_clean(self);
+    request_process_exit(self->process, (int)exit_code);
+    thread_exit(self->process->exit_code);
+}
+```
+
+#### 把尚未退出的线程标记为`Zombie`
+
+当前实现先 **请求退出**，不是直接把所有兄弟线程改成 Zombie。首次请求保存进程退出码，对各活线程置 `exit_requested` 并中断可取消等待；持有资源或有在途磁盘请求的线程完成操作、解锁后在安全边界响应。以下分别是请求函数和单线程完成退出的实现：
+
+源码：`quard-star/os/src/task.c`，以下为 `request_process_exit()` 的完整函数；依赖的类型、宏及其他函数见原文件。
+
+```c
+static void request_process_exit(ProcessControlBlock *p, int code)
+{
+    assert(!intr_get() && !in_hard_interrupt() && p && p->used && p->pid != 0);
+    if (p->zombie) return;
+    if (!p->exiting) { p->exiting = true; p->exit_code = code; }
+    for (int i = 0; i < MAX_THREADS; ++i)
+        if (tasks[i].process == p && tasks[i].task_state != Zombie) {
+            tasks[i].exit_requested = true;
+            wait_queue_interrupt(&tasks[i]);
+        }
+}
+```
+
+源码：`quard-star/os/src/task.c`，以下为 `thread_exit()` 的完整函数；依赖的类型、宏及其他函数见原文件。
+
+```c
+void thread_exit(int code)
+{
+    intr_off();
+    TaskControlBlock *t = current_thread();
+    ProcessControlBlock *p = t->process;
+    mutex_assert_unheld(t);
+    irq_assert_thread_clean(t);
+    assert(t->task_state == Running && !t->wait_entry && !t->wait_interruptible);
+    if (p->pid == 0 && p->live_threads == 1) panic("init exiting");
+    if (p->exiting) code = p->exit_code;
+    if (p->live_threads == 1) {
+        /* Keep this thread Running/live while final close sleeps on FS.
+         * Parents cannot observe Zombie or free this active kernel stack. */
+        fs_fd_close_all(p);
+        mutex_assert_unheld(t);
+        irq_assert_thread_clean(t);
+        p->cleanup_done = true;
+        children_proc_clear(p);
+    }
+    if (p->exiting) code = p->exit_code; /* Request may arrive during final close. */
+    t->exit_code = code;
+    t->task_state = Zombie;
+    --p->live_threads;
+    if (!p->live_threads) {
+        assert(p->cleanup_done);
+        if (!p->exiting) p->exit_code = code;
+        p->zombie = true;
+        if (p->parent) wake_all(&p->parent->child_exit_wait);
+    }
+    schedule();
+    panic("thread_exit returned");
+}
+```
+
+最后一个线程先关闭 fd、收养子进程，清理完成后才发布进程 Zombie 并唤醒父进程。这样父进程不会回收一个仍在做最终清理的内核栈。
+
+#### 调用`schedule()`切换可运行线程
+
+退出线程设为 Zombie 后调用 `schedule()`，不会再次被选择；资源由另一个线程执行 wait/reap 回收。没有 Ready 线程时进入 idle，不能把 Blocked 或 Zombie 临时当成可运行线程。完整调度器见调度章节。
+
+### `sys_waitpid()`系统调用
+
+``` c
+#define __NR_waitid 95
+
+/* 等待任一子进程退出, 返回其 pid */
+int sys_waitpid()
+{
+    return syscall(__NR_waitid,0,0,0);
+}
 
 
-> **本章校对记录（本轮）**：更新磁盘 ELF 装载与页表接口，修正 Sv39、内核范围、线程栈槽号和权限。依据：`os/src/address.c、loader.c、task.c、include/timeros/address.h、loader.h、task.h、os.ld`。验证：宿主/目标编译器验证 ELF64 header=64、program header=56及字段偏移；四组合 kernelend 均低于0x80800000。
+case __NR_waitid:
+    return __sys_wait();
 
-# 实现线程/进程调度
+
+int __sys_wait()
+{
+    return wait();
+}
+```
+
+#### 遍历进程表，找到僵尸子进程
+
+源码：`quard-star/os/src/task.c`，以下为 `wait()` 的完整函数；依赖的类型、宏及其他函数见原文件。
+
+```c
+int wait(void)
+{
+    assert(!in_hard_interrupt() && current_thread() && !current_thread()->held_count);
+    ProcessControlBlock *p = current_proc();
+    reg_t sie = irq_save();
+    int result = -1;
+    for (;;) {
+        if (current_thread()->exit_requested) break;
+        bool havekids = false;
+        for (int i = 0; i < MAX_TASKS; i++) {
+            ProcessControlBlock *child = &processes[i];
+            if (!child->used || child->parent != p) continue;
+            havekids = true;
+            if (child->zombie) {
+                result = child->pid;
+                freeproc(child);
+                goto out_wait;
+            }
+        }
+        if (!havekids) break;
+#ifdef TIMEROS_SCHED_SELFTEST
+        if (test_wait_before_sleep_action) test_wait_before_sleep_action();
+#endif
+        if (sleep_on_interruptible(&p->child_exit_wait) < 0) break;
+    }
+out_wait:
+    irq_restore(sie);
+    return result; /* Cancellation unwinds to the caller's safe boundary. */
+}
+```
+
+`sys_waitpid()` 无参数，等待任意子进程，成功返回回收的 **PID**；无子进程或取消返回 -1。有活子进程时在 `child_exit_wait` 队列阻塞，唤醒后重新检查，不以循环 yield 轮询。它不返回退出码，也不能指定某个 PID。
+
+#### 删除进程
+
+源码：`quard-star/os/src/task.c`，以下为 `freeproc()` 的完整函数；依赖的类型、宏及其他函数见原文件。
+
+```c
+void freeproc(ProcessControlBlock *p)
+{
+    if (!p || !p->used || p == current_proc()) panic("freeproc: active");
+    reg_t sie = irq_save();
+    for (int i = 0; i < MAX_THREADS; i++)
+        if (tasks[i].process == p) mutex_assert_unheld(&tasks[i]);
+    assert(p->zombie && p->cleanup_done && p->live_threads == 0);
+    for (int i = 0; i < MAX_THREADS; i++)
+        if (tasks[i].process == p) {
+            irq_assert_thread_clean(&tasks[i]);
+            assert(tasks[i].task_state == Zombie);
+            assert(!tasks[i].wait_entry && !tasks[i].wait_queue && !tasks[i].wait_interruptible);
+        }
+    assert(list_empty(&p->child_exit_wait.head));
+    for (int i = 0; i < MAX_FD; ++i) assert(!p->fds[i]);
+    for (int i = 0; i < MAX_THREADS; i++)
+        if (tasks[i].process == p) reap_thread(&tasks[i]);
+    proc_freepagetable(&p->pagetable, p->base_size);
+    memset(p, 0, sizeof(*p));
+    irq_restore(sie);
+}
+```
+
+## 私有辅助函数
+
+### `new_pagetable()`：分配页表
+
+``` c
+// 分配一个根页表
+static int new_pagetable(PageTable *pt)
+{
+    pt->root_ppn = kalloc();
+    if (!pt->root_ppn.value)
+        return -1;
+    
+    if (PageTable_try_map(pt, TRAMPOLINE, (u64)trampoline, PTE_R | PTE_X) < 0) {
+        kfree(pt->root_ppn);
+        pt->root_ppn.value = 0;
+        return -1;
+    }
+    
+    return 0;
+}
+```
+
+
+
+
+
+# 线程
+
+## TCB：线程控制块
+
+```c
+typedef struct TaskControlBlock
+{
+    TaskState task_state;
+    int tid;
+    ProcessControlBlock* process;
+    TaskContext task_context;
+    u64 trap_cx_paddr;
+    u64 trap_cx_va;
+    u64 kstack;                 // 内核栈顶
+    u64 kstack_paddr;
+    u64 ustack;                 // 用户栈顶
+    int exit_code;
+    struct wait_queue *wait_queue;
+    struct wait_entry *wait_entry;
+    bool exit_requested;
+    bool wait_interruptible;
+    struct sleep_mutex *held_locks[MAX_HELD_LOCKS];
+    unsigned held_count;
+#if TIMEROS_IRQ_DEBUG
+    IrqState irq_state;
+#endif
+} TaskControlBlock;
+```
+
+使用一个位于`.bss`区的`TaskControlBlock`数组来存储所有线程的信息：
+
+``` c
+#define MAX_THREADS 32
+static TaskControlBlock tasks[MAX_THREADS];
+```
+
+使用一个全局静态变量来记录当前是在运行哪个线程：
+
+``` c
+static int current_slot = -1;
+```
+
+因此可以获取当前 CPU 正在运行的线程的 `TID`：
+
+```c
+TaskControlBlock *current_thread(void)
+{
+    return current_slot >= 0 ? &tasks[current_slot] : 0;
+}
+```
+
+## `trapcontext`：陷阱上下文
+
+当用户程序发生以下事件时，会触发 Trap，进入内核态：
+
+- 系统调用（`ecall`）
+- 时钟中断
+- 缺页异常
+- 非法指令异常
+
+此时，**内核需要保存用户程序的寄存器状态**，否则内核执行代码时就会破坏用户程序的执行现场。
+
+> 进入跳板时仍使用用户页表，所以 TrapFrame 必须映射在该页表中，但不带 U。sscratch 保存该页虚拟地址，交换后暂存用户 SP；恢复时重新填入 TrapFrame 地址。每个**进程**一套用户根页表，线程共享它，但各有 TrapFrame/栈。
+>
+
+<img src="./assets/TrapContext-RV64内存布局.png" alt="TrapContext-RV64内存布局" style="zoom: 18%;" />
+
+## `TaskContext`：任务上下文
+
+假设 CPU 正在运行线程 A，此时操作系统决定切换到线程 B。线程 A 和线程 B 的内核任务都需要保存自己的执行状态，否则线程 A 的内核任务下次恢复执行时，CPU 就不知道应该从哪里继续、使用哪个栈，以及此前保存的寄存器值是什么。因此每个线程的**内核态任务**都有一个 `TaskContext` 结构体，**保存`ra`、`sp`、以及`s0 ~ s11`的 callee 寄存器：**
+
+<img src="./assets/TaskContext-RV64内存布局.png" alt="TaskContext-RV64内存布局" style="zoom:15%;" />
+
+``` c
+/* S模式的任务上下文 */
+typedef struct TaskContext
+{
+	reg_t ra;	// 返回地址
+	reg_t sp;	// 栈指针
+    
+	reg_t s0;	//	s0 - s11 是 callee-saved registers，需要被调用者保存（调用完毕后进行恢复）
+	reg_t s1;
+	reg_t s2;
+	reg_t s3;
+	reg_t s4;
+	reg_t s5;
+	reg_t s6;
+	reg_t s7;
+	reg_t s8;
+	reg_t s9;
+	reg_t s10;
+	reg_t s11;
+        
+}TaskContext;
+```
+
+初始化存储在 TCB 成员中的 `TaskContext`：
+
+```c
+static TaskContext tcx_init(u64 kstack_top)
+{
+    TaskContext cx;
+    memset(&cx, 0, sizeof(cx));
+    cx.ra = (reg_t)trap_return;	// 首次切换到新线程时，从内核栈上的 trap_return 进入用户态
+    cx.sp = kstack_top;			// 
+    return cx;
+}
+```
+
+## 创建线程
+
+### 分配 `TID` 和 `TCB`
+
+TID 从当前进程 tid_used[] 分配，TCB 槽位从全局 tasks[MAX_THREADS] 分配；失败要同时归还两者。上方完整函数也包含下面几节描述的映射及回滚。
+
+``` c
+// 创建线程
+static TaskControlBlock *make_thread(ProcessControlBlock *p,
+                                     u64 entry,
+                                     u64 arg,
+                                     u64 return_stub,
+                                     unsigned priority)
+{
+    if (priority >= MAX_PRIORITIES) return 0;
+
+    // 分配 TID 和 TCB
+    int tid = alloc_tid(p);
+    if (tid < 0) return 0;
+    
+    TaskControlBlock *t = 0;
+    // 在线程表中找到一个 UnInit 的 TCB
+    for (int i = 0; i < MAX_THREADS; i++)
+        if (tasks[i].task_state == UnInit) { t = &tasks[i]; break; }
+    if (!t) { p->tid_used[tid] = false; return 0; }
+
+    memset(t, 0, sizeof(*t));
+    t->tid          = tid;
+
+    // 设置所属进程和优先级
+    t->priority     = priority;
+    t->process      = p;
+    list_init(&t->ready_node);
+```
+
+### 依据`TID`分配线程的`TRAPFRAME`
+
+定义 `THREAD_TRAPFRAME(tid)=TRAMPOLINE-(tid+1)*PAGE_SIZE`。同进程线程共享用户页表，各有一页 TrapFrame，映射权限 R/W **不带 U**，所以用户程序不能访问保存的内核信息。
+
+![分配线程的trapframe](./assets/分配线程的trapframe.png)
+
+``` c
+    // 1. Trapcontext 映射到进程页表，仅内核可访问。
+    t->trap_cx_va = THREAD_TRAPFRAME(tid);
+    if (find_pte(&p->pagetable, floor_virts(virt_addr_from_size_t(t->trap_cx_va))))
+        goto fail;
+
+    PhysPageNum page = kalloc();
+    if (!page.value) goto fail;
+	
+	// 完成映射
+    t->trap_cx_paddr = phys_addr_from_phys_page_num(page).value;
+    if (PageTable_try_map(&p->pagetable, t->trap_cx_va, t->trap_cx_paddr,
+                          PTE_R | PTE_W) < 0) {
+        kfree(page);
+        goto fail;
+    }
+```
+
+### 依据`TID`分配映射线程的用户栈
+
+`B=p->ustack_base` 来自 ELF 最高结束地址向上取整。用户栈底为 B+(2*tid+1)*4096，栈顶再加4096，间隔页不映射：
+
+| TID | 栈底 | 初始 SP |
+| --- | --- | --- |
+| 0 | B+4096 | B+8192 |
+| 1 | B+12288 | B+16384 |
+| 2 | B+20480 | B+24576 |
+
+make_thread 检查整个栈槽位空间、加法溢出和已有有效映射，使用 PageTable_try_map 建立栈与 TrapFrame。find_pte 已包含叶子 PTE_V 检查，空项不会误判为有效映射。
+
+![映射线程栈](./assets/映射线程栈.png)
+
+``` c
+    // 2. 用户栈按进程内的 TID 分配，每个栈下方留一页作为保护页。
+    if (p->ustack_base > THREAD_TRAPFRAME(MAX_THREADS - 1) - (2 * MAX_THREADS + 2) * PAGE_SIZE)
+        goto unmap_trap;
+
+    u64 stack_bottom = p->ustack_base + ((u64)tid * 2 + 1) * PAGE_SIZE;
+    t->ustack = stack_bottom + PAGE_SIZE;
+    if (t->ustack <= stack_bottom || t->ustack >= t->trap_cx_va - PAGE_SIZE ||
+        find_pte(&p->pagetable, floor_virts(virt_addr_from_size_t(stack_bottom))))
+        goto unmap_trap;
+
+    page = kalloc();
+    if (!page.value) goto unmap_trap;
+
+    u64 user_stack_pa = phys_addr_from_phys_page_num(page).value;
+    if (PageTable_try_map(&p->pagetable, stack_bottom, user_stack_pa,
+                          PTE_R | PTE_W | PTE_U) < 0) {
+        kfree(page);
+        goto unmap_trap;
+    }
+```
+
+### 依据全局线程表下标分配内核栈
+
+<img src="./assets/线程内核栈映射.png" alt="线程内核栈映射" style="zoom:67%;" />
+
+依据 **TCB 在全局 tasks[] 中的槽号** 分配线程内核栈（不能用进程内部 TID，否则不同进程会重叠），注意是**在内核的虚拟地址空间中的`TRAMPOLINE`页下分配，使用内核根页表**：
+
+``` c
+    // 3. 内核栈按全局线程表下标分配，映射到内核页表。
+    u64 kstack_bottom = KSTACK((int)(t - tasks));
+    t->kstack = kstack_bottom + PAGE_SIZE;
+
+    page = kalloc();
+    if (!page.value) goto unmap_user_stack;
+
+    t->kstack_paddr = phys_addr_from_phys_page_num(page).value;
+    if (PageTable_try_map(&kernel_pagetable, kstack_bottom, t->kstack_paddr,
+                          PTE_R | PTE_W) < 0) {
+        kfree(page);
+        goto unmap_user_stack;
+    }
+```
+
+### `TrapContext`
+
+`TrapContext` 在 TrapFrame 物理页内，`sepc`=用户入口、`sp`=用户栈顶、`ra`=线程返回桩、`a0`=线程参数；`kernel_satp、kernel_sp、trap_handler` 供跳板切换到内核。初始 `sstatus` 清 SPP、置 SPIE，`sret` 返回 U 模式。
+
+**进入跳板时仍使用用户页表**，所以 TrapFrame 必须映射在该页表中，但不带 U。sscratch 保存该页虚拟地址，交换后暂存用户 SP；恢复时重新填入 TrapFrame 地址。每个**进程**一套用户根页表，线程共享它，但各有 TrapFrame/栈。
+
+<img src="./assets/TrapContext-RV64内存布局.png" alt="TrapContext-RV64内存布局" style="zoom: 18%;" />
+
+初始化函数：
+
+``` c
+// 线程创建和 exec 共用用户态初始现场。
+void trap_context_init(TaskControlBlock *t, u64 entry, u64 arg, u64 return_stub)
+{
+    TrapContext *cx = (TrapContext *)t->trap_cx_paddr;
+    memset(cx, 0, sizeof(*cx));
+    cx->sstatus = (r_sstatus() & ~SSTATUS_SPP) | SSTATUS_SPIE;
+    cx->sepc = entry;
+    cx->sp = t->ustack;
+    cx->ra = return_stub;
+    cx->a0 = arg;
+    cx->kernel_satp = kernel_satp;
+    cx->kernel_sp = t->kstack;
+    cx->trap_handler = (u64)trap_handler;
+}
+```
+
+
+
+### `TaskContext`
+
+假设 CPU 正在运行线程 A，此时操作系统决定切换到线程 B。线程 A 和线程 B 的内核任务都需要保存自己的执行状态，否则线程 A 的内核任务下次恢复执行时，CPU 就不知道应该从哪里继续、使用哪个栈，以及此前保存的寄存器值是什么。因此每个线程的内核态任务都有一个 `TaskContext` 结构体：
+
+<img src="./assets/TaskContext-RV64内存布局.png" alt="TaskContext-RV64内存布局" style="zoom:15%;" />
+
+``` c
+/* S模式的任务上下文 */
+typedef struct TaskContext
+{
+	reg_t ra;	// 返回地址
+	reg_t sp;	// 栈指针
+    
+	reg_t s0;	//	s0 - s11 是 callee-saved registers，需要被调用者保存（调用完毕后进行恢复）
+	reg_t s1;
+	reg_t s2;
+	reg_t s3;
+	reg_t s4;
+	reg_t s5;
+	reg_t s6;
+	reg_t s7;
+	reg_t s8;
+	reg_t s9;
+	reg_t s10;
+	reg_t s11;
+        
+}TaskContext;
+```
+
+初始化存储在 TCB 成员中的 `TaskContext`：它决定调度器第一次切换到这个任务时，从哪个内核执行位置开始：注意 首个任务的`task_ctx.ra = (reg_t)trap_return`，因此从临时任务切换到首个任务执行`ret`后，是**接着从`trap_return`执行**。
+
+```c
+static TaskContext tcx_init(u64 kstack_top)
+{
+    TaskContext cx;
+    memset(&cx, 0, sizeof(cx));
+    cx.ra = (reg_t)trap_return;	// 首次切换到新线程时，从内核栈上的 trap_return 进入用户态
+    cx.sp = kstack_top;			// 
+    return cx;
+}
+```
+
+## 删除线程
+
+主要是**解除用户栈、内核栈、Trap 上下文的映射**：
+
+```c
+static void reap_thread(TaskControlBlock *t)
+{
+    ProcessControlBlock *p = t->process;
+    if (!p || t == current_thread()) panic("reap running thread");
+    reg_t sie = irq_save();
+    mutex_assert_unheld(t);
+    irq_assert_thread_clean(t);
+    assert(t->task_state == Zombie);
+    assert(!t->wait_entry && !t->wait_queue && !t->wait_interruptible);
+    wait_queue_remove(t);
+    u64 stack_bottom = t->ustack - PAGE_SIZE;
+    uvmunmap(&p->pagetable, floor_virts(virt_addr_from_size_t(stack_bottom)), 1, 1);
+    uvmunmap(&p->pagetable, floor_virts(virt_addr_from_size_t(t->trap_cx_va)), 1, 1);
+    uvmunmap(&kernel_pagetable, floor_virts(virt_addr_from_size_t(t->kstack - PAGE_SIZE)), 1, 1);
+    sfence_vma();
+    p->tid_used[t->tid] = false;
+    memset(t, 0, sizeof(*t));
+    irq_restore(sie);
+}
+```
+
+解除映射：
+
+```c
+void uvmunmap(PageTable* pt, VirtPageNum vpn, u64 npages, int do_free)
+{
+    PageTableEntry* pte;
+    u64 a;
+    for (a = vpn.value; a < vpn.value + npages; a++)
+    {
+        pte = find_pte(pt,virt_page_num_from_size_t(a));
+        if(pte !=0 )
+        {
+            if(do_free)
+            {
+                u64 phyaddr = PTE2PA(pte->bits);
+                PhysPageNum ppn = floor_phys(phys_addr_from_size_t(phyaddr));
+                kfree(ppn);
+            }
+            *pte = PageTableEntry_empty();
+        }
+    }
+}
+```
+
+# 任务调度
 
 RISC-V 特权编码 U=0、S=1、M=3；它描述硬件权限，不能与 FreeRTOS 的任务调度优先级大小规则类比。移植的 OpenSBI 运行在M模式下，U模式下的程序可以通过`ecall`指令调用S模式下（操作系统）提供的服务称之为**ABI**，运行在S模式下的操作系统程序也可以通过`ecall`指令调用 OpenSBI 提供的服务称之为**SBI**。
 
-<img src="quard-star/USM切换.png" alt="USM切换" style="zoom: 67%;" />
+<img src="./assets/USM切换.png" alt="USM切换" style="zoom: 67%;" />
 
 我们编写的OS是运行在S态的，向用户态提供的接口标准称是**ABI**，系统调用约定只是 ABI 的一部分，ABI 还包括寄存器、栈和数据布局等规则。用户态触发同步 Trap 的常见原因可分为两种：
 
@@ -11679,9 +11130,9 @@ RISC-V 特权编码 U=0、S=1、M=3；它描述硬件权限，不能与 FreeRTOS
 
 特权切换的机制如下图所示：
 
-<img src="quard-star/特权级切换机制.png" alt="特权级切换机制" style="zoom: 67%;" />
+<img src="./assets/特权级切换机制.png" alt="特权级切换机制" style="zoom: 67%;" />
 
-## Trap 相关的寄存器
+## Trap 相关寄存器
 
 ### 相关寄存器
 
@@ -11691,7 +11142,7 @@ RISC-V 特权编码 U=0、S=1、M=3；它描述硬件权限，不能与 FreeRTOS
 
 - **`sstatus` 寄存器**：
 
-![sstatus寄存器](quard-star/sstatus寄存器.png)
+![sstatus寄存器](./assets/sstatus寄存器.png)
 
 ​	该寄存器`bit[8]:SPP`位表示CPU进入S模式**之前**正在执行的特权级别。当接收到`trap`时，如果`trap`来自U模式，则`SPP`设置为0，否则设置为1。当执行一条`SRET`指令从`trap`处理程序返回时，如果`SPP`为0，则表示此次`trap`来自U模式需要返回`U`模式，如果为1，则特权级别设置为`S`模式；`SPP`设置为0。
 
@@ -11755,9 +11206,7 @@ Trap 包括异步 Interrupt 和同步 Exception，不应把 Exception 当成二�
 
 ​	`sscratch`寄存器是一个可读可写的寄存器，在`hart`执行用户代码时，**用于切换上下文的栈**。（这是本内核的软件约定，硬件不自动切换栈）。
 
-
-
-### 定义操作寄存器的代码
+### 操作寄存器
 
 ```c
 #ifndef TOS_RISCV_H__
@@ -11907,103 +11356,110 @@ static inline int intr_get()
 #endif
 ```
 
-## 实现 内核任务调度 和 Trap
+## 内核启动首次调度
 
-当前内核以单 hart 为边界；S 模式中断只分派与唤醒，不在硬中断内部调度。用户定时器中断在退出硬中断记账后调用 schedule。S 模式有单独的 kernel_irq.S 入口，保存全部必要通用寄存器以及 sepc/sstatus 后调用 trap_from_kernel，返回时恢复；异常仍 panic。
+### `entry.S`：设置内核栈
 
-### 触发`Trap`的完整链路
+``` assembly
+    .section .text.entry   # 将后续代码放入 .text.entry 段。
+    .globl _start
+_start:
+    la sp, boot_stack_top   # 将栈指针 sp 设置为 boot_stack_top 的地址。
+    call os_main
 
-启动时 `os_main()` 先把 `stvec` 设为内核 Trap 入口：
 
-```c
-void os_main(reg_t hart, reg_t dtb)
+    .section .bss.stack
+    .balign 16
+    .globl boot_stack_lower_bound
+boot_stack_lower_bound:     # 栈底
+    .space 4096 * 16
+    .globl boot_stack_top
+boot_stack_top:             # 栈顶
+```
+
+### 构造启动线程的 `TrapContext`
+
+一般情况下，寄存器现场由 CPU 在运行过程中保存。但是首个线程从未运行过，根本没有历史现场。因此内核需要**人为构造一个能够被恢复的初始现场**。
+
+<img src="./assets/线程A的TrapContext初始状态.png" alt="线程A的TrapContext初始状态" style="zoom:15%;" />
+
+### 构造启动线程的 `TaskContext`
+
+<img src="./assets/线程A的TaskContext初始状态.png" alt="线程A的TaskContext初始状态" style="zoom:15%;" />
+
+为什么 ra 设置成 trap_return？因为 `__switch()` 最后会执行`ret`，等价于`jalr x0, 0(ra)`，也就是跳转到 `ra` 寄存器保存的地址。因此意味着首次恢复线程 A 的 TaskContext 后，CPU 会直接进入`trap_return()`，然后通过跳板页进入用户态。
+
+### 将启动线程加入优先级队列
+
+## 协作式任务调度
+
+### `sys_yield()`系统调用（触发一次`ecall`）
+
+用户通过 `sys_yield`系统调用发起调用号为 `__NR_sched_yield=124` 的 `ecall`，分派器调用 `schedule`函数。
+
+``` c
+uint64_t sys_yield()
 {
-   intr_off();
-   printk("hello timer os!\n");
-
-   reg_t boot_start = r_mtime();
-   int board_error = board_prepare(hart, dtb);
-   if (board_error) { printk("board prepare failed: %d\n", board_error); panic("board preparation failed"); }
-
-   // 内存分配器初始化
-   frame_alloctor_init();
-   
-   //初始化内存
-   kvminit();
-
-   // 软件同步状态不依赖设备；设备在页表和 trap 就绪后初始化。
-   fs_sync_init();
-   binit();
-
-   //初始化进程控制块
-   procinit();
-
-   //映射内核
-   kvminithart();
-
-   //trap初始化
-   set_kernel_trap_entry();
-   timer_init();
-   device_init();
-   printk("BOOT_READY dt=%d ticks=%ld timebase=10000000\n", TIMEROS_DEVICE_TREE, (long)(r_mtime()-boot_start));
-
-#ifdef TIMEROS_SCHED_SELFTEST
-   selftest_boot(); /* Separate firmware; each suite chooses its disk fixtures. */
-#endif
-
-   // 设备中断就绪后再执行磁盘 I/O。
-   fs_init();
-   load_initproc();
-   app_init();
-
-   run_first_task();
-
+    return syscall(__NR_sched_yield,0,0,0);
 }
 ```
 
-### 协作式任务调度（`sys_yield()`系统调用）
+### `sched_yield()`：时间片
 
-用户 sys_yield 用 `__NR_sched_yield=124` 发起 ecall，分派器直接调用 schedule。当前线程在内核栈中暂停，之后被重新选中时从它上次 `__switch` 的调用点返回，逐层返回 syscall/trap，再经 trap_return 和 __restore 返回用户态。
+``` c
+// 时间片用完或主动让出 CPU 时，同优先级线程轮转。
+void sched_yield(void)
+{
+    assert(!intr_get() && !in_hard_interrupt());
+    assert(current && current->task_state == Running);
+    
+    // 将当前线程移动到同优先级队列的末尾。
+    ready_rotate(current);
+    
+    schedule();
+}
+```
 
-首次创建线程的 task_context.ra 是 **trap_return**，不是 __restore；首次进入时直接准备用户 satp 和 TrapFrame。yield 不保证一定切到别的线程，只有自己 Ready 时会立即返回。
+### `schedule()`：实现调度
 
-源码：`quard-star/os/src/task.c`，以下为 `schedule()` 的完整函数；依赖的类型、宏及其他函数见原文件。
-
-```c
+``` c
 void schedule(void)
 {
-    reg_t sie = irq_save_raw(); /* Lives on THIS caller's stack across __switch. */
+    // 保存中断状态，关中断保护调度过程。
+    reg_t sie = irq_save_raw();
     assert(!in_hard_interrupt());
-    TaskControlBlock *old = current_thread();
-    if (!old) irq_assert_current_clean();
-    TaskContext *oldcx = old ? &old->task_context :
-        (scheduler_started ? &idle_context : &boot_context);
-    if (old && old->task_state == Running) old->task_state = Ready;
-    int next = ready_slot();
-    scheduler_started = true;
-    if (next >= 0) {
-        tasks[next].task_state = Running;
-        if (next == current_slot) {
-            irq_restore_raw(sie);
-            return;
-        }
-        current_slot = next;
-        __switch(oldcx, &tasks[next].task_context);
-    } else if (oldcx != &idle_context) {
-        current_slot = -1;
-        __switch(oldcx, &idle_context);
+
+    TaskControlBlock *prev = current;
+    if (!prev)
+        irq_assert_current_clean();
+
+    // 运行线程仍在队列中，只需改状态。阻塞和退出的线程保持原状态。
+    if (prev && prev->task_state == Running)
+        prev->task_state = Ready;
+
+    // 取最高优先级队列的队头，无就绪线程时返回 NULL。
+    TaskControlBlock *next = pick_next_task();
+    if (next)
+        next->task_state = Running;
+
+    if (prev != next) {
+        // prev 或 next 为 NULL 时，对应启动栈上的 idle 上下文。
+        TaskContext *prev_ctx = prev ? &prev->task_context : &idle_context;
+        TaskContext *next_ctx = next ? &next->task_context : &idle_context;
+        current = next;
+        __switch(prev_ctx, next_ctx);
     }
+
+    // 若发生切换，原线程再次被调度时才会执行到这里。
     irq_restore_raw(sie);
 }
 ```
 
-没有 Ready 线程时切 idle；Blocked/Zombie 不进入 Ready 扫描。schedule 用当前调用栈上的 saved SIE 跨切换保存开关，不让不同线程共享同一份恢复状态。
-
-### 通过`switch.S`切换线程的内核任务
+### `switch.S`：切换线程的`TaskContext`
 
 `switch.S`接收两个参数,通过`a0`和`a1`寄存器进行传递：`a0`：`current_task_cx_ptr`（当前内核任务的 TaskContext 在内核虚拟地址空间中的虚拟地址）；`a1`：` next_task_cx_ptr`（下一个任务的 TaskContext在内核虚拟地址空间中的虚拟地址）。
 
-`TaskContext task_context`变量属于`TaskControlBlock`的结构体成员，所有`TCB`都存放在全局数组 `tasks[MAX_THREADS]` 中；这个数组位于内核的 `.bss` 区。
+> `TaskContext task_context`变量属于`TaskControlBlock`的结构体成员，所有`TCB`都存放在全局数组 `tasks[MAX_THREADS]` 中；这个数组位于内核的 `.bss` 区。
 
 所有线程的`TaskContext`都被初始化为：
 
@@ -12018,7 +11474,7 @@ static TaskContext tcx_init(u64 kstack_top)
 }
 ```
 
-**首先保存当前线程的内核任务上下文（`s0-s11、ra、sp(内核栈)`）：**
+**首先保存当前线程的内核任务上下文（`s0-s11、ra、sp(内核栈)`）到当前线程的`TaskContext`：**
 
 ``` assembly
 # save ra & s0~s11 of current execution
@@ -12040,16 +11496,16 @@ sd s10, 96(a0)
 sd s11, 104(a0)
 ```
 
-**然后是恢复下一个线程的内核任务上下文：**
+**然后是恢复下一个线程的`TaskContext`：**
 
 ``` assembly
-ld ra, 0(a1)
+ld ra,  0(a1)
 ld s0, 16(a1)
 ld s1, 24(a1)
 ...
 ld s11, 104(a1)
 
-ld sp, 8(a1)	# 内核栈切换为任务 B 的。
+ld sp, 8(a1)	# 内核栈切换为任务 B 的
 ```
 
 此时，CPU 的状态已经变为：
@@ -12077,394 +11533,11 @@ RISC-V 的 ABI（Application Binary Interface，应用程序二进制接口）�
 
 对符合 ABI 的正常函数调用而言，调用者本来就不能假设 `a0`～`a7`、`t0`～`t6` 在函数返回后保持原值。因此，`__switch` 只需要显式保存和恢复维持内核函数执行连续性所必需的寄存器。
 
-其中 `ra` 虽然不属于普通意义上的 Callee-saved 寄存器，但它决定了当前任务未来恢复时的执行位置，因此必须保存。
-
-### `trap_return()`：传递新线程的用户态页表 / `TRAPFRAME`虚拟地址
-
-首次被调度时进入 trap_return；后续恢复已有内核调用链时，先从 __switch 调用点继续，最终再进入 trap_return。此处展示 trap_return 函数，这里还没有进入用户态。CPU 仍然在 S 模式，使用内核页表和内核栈，由于切换到了新的任务，因此**需要从新的 TCB 中获取新任务的用户态的根页表的物理地址和`TRAPFRAME`在新线程的虚拟地址空间中的虚拟地址**：
-
-```c
-void trap_return()  
-{  
-    assert(!intr_get());
-    irq_assert_thread_clean(current_thread());
-    task_exit_if_requested();
-    /* 把 stvec 设置为内核和应用地址空间共享的跳板页面的起始地址 */  
-    set_user_trap_entry();
-    /* Trap 上下文在应用地址空间中的虚拟地址 */  
-    u64 trap_cx_ptr = current_thread()->trap_cx_va;
-    /* 要继续执行的应用地址空间的 token */  
-    u64  user_satp = current_thread_user_token();
-	/* 计算_restore函数的虚拟地址 */
-    u64  restore_va = (u64)__restore - (u64)__alltraps + TRAMPOLINE;  
-	asm volatile (    
-			"fence.i\n\t"    
-			"mv a0, %0\n\t"  // 将trap_cx_ptr传递给a0寄存器  
-			"mv a1, %1\n\t"  // 将user_satp传递给a1寄存器  
-			"jr %2\n\t"      // 跳转到restore_va的位置执行代码  
-			:    
-			: "r" (trap_cx_ptr),    
-			"r" (user_satp),
-			"r" (restore_va)
-			: "a0", "a1"
-		);
-  
-}
-```
-
-这段代码准备了三个关键量：
-
-| 变量或寄存器             | 含义                                     |
-| ------------------------ | ---------------------------------------- |
-| `trap_cx_ptr`，传入 `a0` | TrapContext 的虚拟地址                   |
-| `user_satp`，传入 `a1`   | 用户地址空间的页表 token                 |
-| `restore_va`             | trampoline 映射下的 `__restore` 入口地址 |
-
-`restore_va` 的计算是：$ \text{restore\_va} =\text{TRAMPOLINE} +(\_\_restore-\_\_alltraps) $，它利用两个符号之间的偏移量，找到跳板页面中的 `__restore`。例如，假设：
-
-```c
-TRAMPOLINE = 0x3ffffff000
-__restore - __alltraps = 0x100
-```
-
-那么：
-
-```
-restore_va = 0x3ffffff100
-```
-
-为什么不能简单使用普通的 `__restore` 链接地址？因为切换页表之后，CPU 还需要继续执行跳板代码。通常内核页表与用户页表都会把同一个 trampoline 物理页面映射到相同的虚拟地址，因此这段代码可以跨越 `satp` 切换继续运行。
-
-``` assembly
-.section .text.trampoline
-.globl __alltraps
-.align 3
-__alltrap
-
-
-.globl __restore
-.align 3
-__restore:
-...
-```
-
-### 通过`__restore`回到用户态
-
-先看开头：
-
-```assembly
-.globl __restore
-.align 3
-__restore:
-    # a0: *TrapContext in user space
-    # a1: user space token
-
-    csrw satp, a1
-    sfence.vma
-
-    csrw sscratch, a0
-    mv sp, a0
-```
-
-**首先切换到`trap_return()`通过`a1`寄存器传递的新的用户态根页表：**
-
-```assembly
-csrw satp, a1	# trap_return 中进行了设置
-sfence.vma
-```
-
-`csrw satp, a1` 将包含 Sv39 MODE 和根页表物理页号的 token 写入 satp，切换到用户进程的地址空间。
-
-> 切换到用户页表不等于立刻进入 U 模式。 此时 CPU 仍在 S 模式，只是使用的页表已经变成用户进程的页表。
-
-`sfence.vma` 用于同步地址转换相关状态，避免继续使用不适当的旧 TLB 翻译结果。
-
-**然后把`trap_return()`中通过`a0`寄存器传递的 用户虚拟地址空间中保存`TrapContext`的虚拟地址保存进`sscratch`和`SP`寄存器：**
-
-```assembly
-csrw sscratch, a0
-mv sp, a0
-```
-
-执行后：
-
-```assembly
-sscratch = TRAPFRAME
-sp       = TRAPFRAME
-```
-
-**`__restore` 会以`SP`当作基地址，从`TrapContext`中恢复新任务的用户态的各个寄存器。**
-
-> 为什么要把 `sscratch` 也设置成 `TRAPFRAME`？
->
-> 因为用户程序恢复执行后，未来再次从 U 模式陷入内核时，`__alltraps` 将使用：
->
-> ```
-> csrrw sp, sscratch, sp
-> ```
->
-> 这条指令交换 `sp` 与 `sscratch`。只要 `sscratch` 事先保存了 `TRAPFRAME` 的地址，就能在用户栈和陷入上下文之间完成切换，这是 `sscratch` 的核心用途。
-
-**恢复 `sstatus` 和 `sepc`**：
-
-```assembly
-ld t0, 32*8(sp)
-ld t1, 33*8(sp)
-
-csrw sstatus, t0
-csrw sepc, t1
-```
-
-- `sepc` 决定返回后的 PC。
-- `sstatus` 决定返回后的特权级及中断状态。
-
-在首次启动时，app_init 调用 make_thread，后者已经设置：
-
-```c
-sstatus &= ~SSTATUS_SPP;
-sstatus |= SSTATUS_SPIE;
-cx_ptr->sepc = tasks[app_id].entry;
-```
-
-因此，恢复后 `SPP=0`，为 `sret` 返回到 U 模式做好准备。
-
-**恢复通用寄存器**：
-
-```assembly
-ld x1, 1*8(sp)
-ld x3, 3*8(sp)
-ld x4, 4*8(sp)
-...
-ld x31, 31*8(sp)
-```
-
-每条 `ld` 都从 `TrapContext` 对应的槽位恢复一个通用寄存器。为什么不恢复 `x0`？因为 RISC-V 的 `x0` 永远为零，不能被普通指令修改，所以不需要保存和恢复。
-
-> 为什么暂时不恢复 `x2`，也就是 `sp`？
->
-> 因为当前的 `sp` 还要充当访问 `TrapContext` 的基地址。如果过早恢复用户栈指针，后面的 `ld` 就会访问错误的位置。因此，代码**把用户栈指针放到最后恢复**。
-
-**最后恢复用户栈`SP`并执行 `sret`**：
-
-```assembly
-ld sp, 2*8(sp)
-
-sret
-```
-
-第一条指令从 `TRAPFRAME+16` 读取用户栈指针，然后将其写入 `sp`。最后：`sret`进入 U 模式，这是整个首次启动链路中真正进入 U 模式的指令。其关键效果是：
-
-1. PC 恢复为 `sepc`。
-2. 特权级恢复为 `sstatus.SPP` 指定的模式。
-3. `SPP=0` 时返回 U 模式。
-4. `SIE` 从 `SPIE` 恢复，并按架构规则更新状态位。
-
-所以第一次执行 `sret` 后：
-
-```c
-PC  = tasks[0].entry
-sp  = tasks[0].ustack
-Mode = U
-```
-
-至此，用户程序开始运行。
-
-### 通过`__alltraps` 陷入
-
-本章 TrapContext 和 switch.S 仅保存整数通用寄存器及所列 CSR，未保存浮点/向量上下文；不能把它视为已经支持任意 F/D/V 程序切换。
-
-用户程序运行后，可能发生定时器中断、系统调用或异常。这时就需要另一段汇编：`__alltraps`。例如当 CPU 执行完一条`ecall`指令准备从 U 模式 Trap 到 S 模式时，硬件会自动完成如下事情：
-
-- `sstatus`寄存器的`SPP`字段修改为**当前 CPU 的特权级**（Trap 回来后是什么优先级）;
-- sepc 记录被中断/触发异常的指令地址；ecall 保存的是 ecall 自身，软件成功处理后再加4；
-- `scause/stval`分别**记录 Trap 的原因**以及相关的附加信息（给 OS/OpenSBI 信息，如何处理这次 Trap）；
-
-但是，硬件**不会自动保存`TrapContext`**，**不会自动切换页表**，也**不会自动切换栈指针**。这正是 `__alltraps` 存在的原因。
-
----
-
-**首先读取`sscratch`寄存器中存储的 `TRAPFRAME`页虚拟地址：**
-
-``` assembly
-.section .text.trampoline
-.globl __alltraps
-.align 3
-
-__alltraps:
-    csrrw sp, sscratch, sp
-```
-
-执行前：
-
-```c
-sp       = 用户栈顶
-sscratch = TRAPFRAME
-```
-
-执行后：
-
-```c
-sp       = TRAPFRAME
-sscratch = 用户栈顶		// 保存了 原本用户栈的 SP 的值！
-```
-
-这一步特别重要。此时 `sp` 指向的是 `TrapContext`，而不是内核栈。因为 **CPU 还没有切换到内核页表**，`__alltraps` 仍然运行在 trampoline 的映射下。它先把用户寄存器保存在用户虚拟地址空间的`TRAPFRAME`页（用户页表已把`TRAPFRAME`页映射到物理地址），保存完`TrapContext`后，再切换到内核页表和内核栈。
-
-**保存用户通用寄存器：**
-
-``` assembly
-sd x1, 1*8(sp)
-sd x3, 3*8(sp)
-sd x4, 4*8(sp)
-...
-sd x31, 31*8(sp)
-```
-
-代码最后通过：
-
-```assembly
-csrr t2, sscratch
-sd t2, 2*8(sp)
-```
-
-把用户栈指针保存到 `TrapContext.x[2]` 所在的位置。
-
-**然后保存 sstatus（特权/中断等状态，不是 SP）和 sepc：**
-
-``` assembly
-csrr t0, sstatus
-csrr t1, sepc
-
-sd t0, 32*8(sp)
-sd t1, 33*8(sp)
-```
-
----
-
-**从`TrapContext`中读取内核根页表物理地址、内核栈的虚拟地址和`trap_handler`的虚拟地址：**
-
-```assembly
-ld t0, 34*8(sp)	# TrapContext.kernel_satp
-ld t1, 36*8(sp)	# TrapContext.trap_handler
-ld sp, 35*8(sp) # TrapContext.kernel_sp
-```
-
-这时，`sp` 从 `TRAPFRAME` 地址变成了内核栈指针。注意指令的顺序：`kernel_satp` 和 `trap_handler` 先被读入 `t0`、`t1`，然后才覆盖 `sp`。因此，后续不再需要通过原来的 `sp` 访问 TrapContext 中的这两个字段。接下来：
-
-```assembly
-csrw satp, t0
-sfence.vma
-jr t1
-```
-
-依次完成：
-
-1. **切换到内核页表**。
-2. 同步地址转换状态。（这里需要跳板页的存在）
-3. **跳转到 `trap_handler`**。
-
----
-
-> 跳板页的作用
-
-> 第一步：执行 `csrw satp, t0`，此时 CPU：
->
-> ```assembly
-> PC   = 0x40001000
-> satp = 用户页表
-> ```
->
-> 执行结束后：satp = 内核页表。但是！CPU 的 PC 并没有发生跳转，下一条取指的指令仍然位于：
->
-> ```
-> PC = 0x40001004
-> ```
->
-> 第二步：CPU 尝试执行 `sfence.vma`，CPU 必须先取出虚拟地址 `0x40001004` 对应的指令。但是此时：
->
-> ```c
-> satp = 内核页表
-> ```
->
-> 因此 CPU 会通过内核页表翻译：
->
-> ```c
-> VA = 0x40001004
-> ```
->
-> 问题来了：内核页表根本没有映射这个地址！于是 CPU 无法正常完成取指，可能触发指令页故障（Instruction Page Fault）。
->
-> 此时甚至还没有执行到 `jr t1`。因此，`t1` 中保存了正确的 `trap_handler` 地址，也没有任何用处，因为 CPU 还没来得及执行跳转指令。
->
-
-### `trap_handler()`进行异常处理
-
-而当CPU完成 Trap 处理准备返回的时候，需要通过一条S特权级的特权指令**`sret`**完成，这一指令完成如下功能：
-
-- CPU 返回到 SPP 指定的特权级，SIE 从 SPIE 恢复，SPIE 置1，SPP 清0。
-- CPU跳转到`sepc`寄存器指向的那条指令。
-
-```c
-void trap_handler()
-{
-    set_kernel_trap_entry();
-    TrapContext* cx = (TrapContext*)get_current_trap_cx();
-    reg_t scause = r_scause();
-    reg_t cause_code = scause & 0xfff;
-
-    if (scause & 0x8000000000000000ULL) {
-        switch (cause_code) {
-        case 5:
-            dispatch_interrupt(cause_code);
-            /* The interrupt exclusion scope MUST end before switching. */
-            schedule();
-            break;
-        case 9:
-            dispatch_interrupt(cause_code);
-            break;
-        default:
-            printk("undefined interrupt scause:%lx\n", scause);
-            panic("unexpected user interrupt");
-        }
-    } else {
-        switch (cause_code) {
-        case 8: {
-            /* exec 会覆写 sepc，必须先跳过 4 字节的 ecall 指令。 */
-            cx->sepc += 4;
-            uint64_t result = __SYSCALL(cx->a7, cx->a0, cx->a1, cx->a2);
-            /* 调度可能切换当前进程，返回值写入当前 trap 上下文。 */
-            cx = (TrapContext*)get_current_trap_cx();
-            cx->a0 = result;
-            break;
-        }
-        default:
-            printk("undefined exception scause:%lx sepc:%lx stval:%lx\n",
-                   scause, cx->sepc, r_stval());
-            panic("unexpected user exception");
-        }
-    }
-    trap_return();
-}
-```
-
-
-
-### 等待、唤醒与 idle
-
-`waitqueue.c` 在 SIE 关闭的同一临界区内完成条件检查、入队和 Running→Blocked，再 schedule；wake_one/wake_all 先摘链再改 Ready。睡眠返回后必须循环重查条件，以处理伪唤醒和多个等待者竞争，不能把“被唤醒”直接当作已经拿到字节或锁。等待项可位于阻塞调用者栈上，因为该栈在等待期间不被回收，退出/回收前必须解除队列引用。
-
-idle 使用独立内核栈。没有 Ready 时在 SIE=0 下执行 WFI，已单项使能的 pending 中断可以唤醒 WFI；随后短暂开 SIE 让 handler 运行，再关中断重新检查 Ready。WFI 可以提前返回，必须循环检查，不能把它当作等待某个事件的锁。
-
-SleepMutex 可使线程阻塞，IRQ 保存只保存/恢复 SIE 位；不能拿整个旧 sstatus 恢复而覆盖当前 trap 的 SPP/SPIE/SUM。IRQ_DEBUG=0 关闭配对追踪，并不关闭调用语境、资源所有权和退出检查。参考实际实现 `waitqueue.c`、`irqstate.c`、`mutex.c` 和 `task.c::idle_main()`。
-
-
-> **本章校对记录（本轮）**：修正整数现场、首次调度入口、Trap两条路径、阻塞/唤醒与 idle。依据：`os/src/task.c、trap.c、kerneltrap.S、kernel_irq.S、switch.S、waitqueue.c、irqstate.c、mutex.c`。验证：四组合 shell/文件路径及 DT矩阵通过；没有新增 SMP、浮点/向量现场或完全内核抢占能力。
-
-# 实现分时抢占式任务调度
+## 分时抢占式调度
 
 分时多任务系统中任务的切换不是应用程序主动调用函数放弃CPU的使用权，而是**内核决定**何时切换任务。因此内核要有一个定时器，这个**定时器是通过硬件**提供的时钟中断来实现的。
 
-## RISC-V 的中断类型
+### RISC-V 的中断类型
 
 - **软件中断**：由软件控制发出的中断；
 - **时钟中断**：由时钟电路发出的中断；
@@ -12472,27 +11545,27 @@ SleepMutex 可使线程阻塞，IRQ 保存只保存/恢复 SIE 位；不能拿�
 
 `scause`寄存器最高位为 1 时代表此次触发的异常的类型（为 1 是中断类异常，否则为同步类异常）：
 
-![scause中断类型](quard-star/scause中断类型.png)
+![scause中断类型](./assets/scause中断类型.png)
 
 三种中断类型都有一个 S/M 特权级两个版本。中断的特权级可以决定该中断是否会被屏蔽以及需要 Trap 到CPU哪个特权级进行处理。我们当前是要在 S 态使用时钟中断，这涉及到两个在S态控制中断的寄存器`sstatus`和`sie `。
 
 首先来看`sstatus`寄存器：`bit[1]：SIE`用来**使能 S 态下的三种所有中断**，如果为 0 则屏蔽 S 态下的所有中断。设置为 1 后还需看`sie`这个特权级寄存器中的位。
 
-![sstatus寄存器](quard-star/sstatus寄存器.png)
+![sstatus寄存器](./assets/sstatus寄存器.png)
 
 `sie`的`bit[5]`用来专门使能 S 态的时钟中断。设置为 1 代表使能 S 态的时钟中断；`SSIE`字段控制 S 态的软件中断；`SEIE`字段控制 S 态的外部中断。比如对于S态的时钟中断来说，在 S 模式需 SIE=1 且 STIE=1；在 U 模式时不受 SIE 总开关限制，但仍须 STIE 和 pending/委托条件；在 M 模式时不能被 S 定时器中断抢占。
 
-![sie寄存器](quard-star/sie寄存器.png)
+![sie寄存器](./assets/sie寄存器.png)
 
-## 定时器
+### 定时器
 
 本板 ACLINT MTIMER 的 mtime/mtimecmp 是 **内存映射寄存器，不是 CSR**。mtime 以10 MHz频率递增，达到或超过 mtimecmp 时产生 MTIP；OpenSBI 接收并向 S 模式提供定时器服务。S 模式用 `rdtime` 读取 time CSR shadow，源码包装名虽叫 r_mtime，实际指令是 rdtime。Goldfish RTC 是另一个设备，不应把两个计时设备混为一谈。
 
 当前 timer.c 的 CLOCK_FREQ=10000000、TICKS_PER_SEC=100，每次将下次绝对截止值设为当前 time+100000，即名义10 ms。SBI set_timer 接收绝对 tick，不是微秒时长；每次处理中断后再次设置，不能保证长期无漂移。
 
-## 时钟中断代码实现
+### 时钟中断代码实现
 
-### 初始化时钟 寄存器
+#### 初始化时钟 寄存器
 
 以下为当前 timer.c 完整内容。特别注意旧名称 get_time_us：实际除以100000，返回的是 **10 ms 单位计数**，没有实现微秒换算。sys_gettime 直接返回该值，所以用户 time 示例中的差值也必须按此单位理解；本轮仅修正文档，不修改接口。
 
@@ -12560,7 +11633,7 @@ static inline reg_t r_mtime()
 #endif
 ```
 
-### 在`trap_handler`中添加对时钟中断的处理
+#### `trap_handler()`：添加对时钟中断的处理
 
 ```c
 void trap_handler()
@@ -12577,9 +11650,11 @@ void trap_handler()
             /* The interrupt exclusion scope MUST end before switching. */
             schedule();
             break;
+                
         case 9:
             dispatch_interrupt(cause_code);
             break;
+                
         default:
             printk("undefined interrupt scause:%lx\n", scause);
             panic("unexpected user interrupt");
@@ -12607,9 +11682,6 @@ void trap_handler()
 
 
 用户定时器路径：dispatch_interrupt(5) 只重设截止值和完成 IRQ 记账，返回后 trap_handler 再 schedule；S 模式定时器中断返回原内核执行点，不抢占内核线程。当前支持用户态分时和内核显式阻塞/让出，不是完全可抢占内核。
-
-
-> **本章校对记录（本轮）**：修正 MMIO/CSR 区别、SIE条件、100 Hz截止值以及 get_time_us 实际单位。依据：`os/src/timer.c、trap.c、include/timeros/riscv.h，QEMU ACLINT 与 OpenSBI timer 实现`。验证：常量与指令对照，四组合运行验证；没有执行真实硬件计时精度/漂移测试。
 
 # 实现`user_shell`
 
@@ -12726,23 +11798,364 @@ shell 位于 PID 0，回车且命令非空时 fork；子进程按整行名字 ex
 
 用户 ELF 由 mkfs 写入独立 fs.img，普通更新保留其他用户文件，正常启动的 initproc 通过磁盘查找加载，不再依赖 app_0 或编译时内嵌程序顺序。
 
+# 应用程序的装载
 
-> **本章校对记录（本轮）**：更新磁盘 initproc 启动、shell 调用链、PID返回与输入处理边界。依据：`os/user/initproc.c、user_shell.c、os/lib/app.c、os/src/loader.c、task.c`。验证：四组合启动提示符、fork/exec、filetest_simple 和返回提示符通过。
+## 编译应用程序
+
+当前内核与用户程序分别链接，用户 ELF 由文件系统装载到各自进程页表。下面的目录图片是早期布局示意，当前路径为 os/user 源码与 output/user/bin 产物：
+
+![分离](./assets/分离.png)
+
+当前 time.c 等源文件由 os/user/Makefile 编译，`user.ld`是链接脚本，**开启虚拟地址后，用户程序就可以使用同一个链接脚本了，因为即使被链接到同一个虚拟地址，也会映射到不同的物理地址**。
+
+### 应用程序
+
+当前 `os/user/time.c` 内容如下，用户调用封装共用 `os/lib/app.c`；程序不再自行重复定义 syscall/sys_write。旧 write.c 不在当前源码中，Makefile 虽保留其非默认规则，不能把它写成当前已构建应用：
+
+```c
+#include <timeros/types.h>
+#include <timeros/syscall.h>
+#include <timeros/string.h>
+int main()
+{
+    uint64_t current_timer = 0;
+
+    while (1)
+    {
+        current_timer = sys_gettime();
+       // printf("current_timer:%x\n",current_timer);
+    }
+    
+    
+    return 0;
+}
+```
+
+`sys_gettime()` 的实际单位见定时器章节，当前此程序只循环读取计数，printf 行已注释。
+
+### 编译应用的 Makefile
+
+当前 `os/user/Makefile` 将用户程序链接为 ELF，输出到 `output/user/bin/`；文件没有 .elf 后缀也仍是 ELF。以下为实际规则节选：
+
+```make
+CROSS_COMPILE = riscv64-unknown-elf-
+CFLAGS = -nostdlib -fno-builtin -mcmodel=medany
+BIN_DIR = ../../output/user/bin
+
+user_shell:user_shell.c $(LIB)/*.c
+	${CC} ${CFLAGS} $(INCLUDE) -T user.ld  $^ -o $(BIN_DIR)/user_shell
+```
+
+LIB/INCLUDE/CC 和目录创建规则省略；完整文件见源码。
+
+### 链接脚本
+
+源码：`quard-star/os/user/user.ld`，完整内容：
+
+```ld
+OUTPUT_ARCH(riscv)
+ENTRY(main)
+BASE_ADDRESS = 0x10000;
+
+SECTIONS
+{
+    . = BASE_ADDRESS;
+    .text : {
+        *(.text.entry)
+        *(.text .text.*)
+    }
+    . = ALIGN(4K);
+    .rodata : {
+        *(.rodata .rodata.*)
+        *(.srodata .srodata.*)
+    }
+    . = ALIGN(4K);
+    .data : {
+        *(.data .data.*)
+        *(.sdata .sdata.*)
+    }
+    .bss : {
+        *(.bss .bss.*)
+        *(.sbss .sbss.*)
+    }
+    /DISCARD/ : {
+        *(.eh_frame)
+        *(.debug*)
+    }
+}
+```
+
+## 装载应用程序
+
+### `build.c`：遍历应用程序的`.bin`文件
+
+![build文件的功能](./assets/build文件的功能.png)
+
+上图保留为旧方案背景，当前构建流程如下。
+
+当前已移除 os/build.c 内嵌应用方式，不再遍历 user/bin 生成汇编；对应构建步骤是 `os/Makefile` 的 build_app 和 fs-image：
+
+```make
+build_app:
+	$(MAKE) -B -C ./user
+
+fs-image: build_app mkfs.out
+	mkdir -p ../output/disk
+	./mkfs.out ../output/disk/fs.img ../output/user/bin
+```
+
+`tools/mkfs.c` 使用目录遍历读取 `output/user/bin` 中的程序，写入 easy-fs 同名文件。宿主的 opendir/readdir 返回目录项，文件名如需跨多次 readdir 保存就应复制；这些 C 库知识仍适用，但当前内核不依赖按字典序排列的 app_id。
+
+### **生成汇编代码**
+
+当前构建不生成应用汇编地址表。`.quad`、`.align 3` 和 `.incbin` 分别表示八字节数据、按2^3字节对齐和汇编时插入文件内容，这些是 GNU 汇编知识；它们不能据此证明现有用户 ELF 已嵌入内核。现在文件内容通过 easy-fs 与块设备读取。
+
+### 生成的`link_app.S`
+
+此文件属于旧嵌入方案，当前源码和构建目标均不生成它。`initproc` 与 `user_shell` 是磁盘根目录中的 ELF 文件；删去旧地址表示例，避免与当前文件系统装载矛盾。
+
+## 加载应用程序（`load_app()`）
+
+当前启动接口为 `load_initproc()`，而不是按 app_id 调用 load_app。它在 FS 锁下查找文件、分配 PCB/用户根页表并加载镜像，之后 app_init 创建主线程：
+
+源码：`quard-star/os/src/loader.c`，以下为 `load_initproc()` 的完整函数；依赖的类型、宏及其他函数见原文件。
+
+```c
+void load_initproc(void)
+{
+    fs_lock();
+    efs_u32 id;
+    if (efs_lookup(fs_instance(), "initproc", &id) < 0) panic("initproc missing from easy-fs");
+    ProcessControlBlock *proc = allocproc();
+    if (!proc) panic("cannot allocate initproc");
+    LoadedImage image = {.pagetable = proc->pagetable};
+    if (load_elf(id, &image) < 0) panic("cannot load initproc ELF");
+    proc->base_size = image.base_size;
+    proc->ustack_base = image.ustack_base;
+    proc->entry = image.entry;
+    fs_unlock();
+}
+```
+
+### `AppMetadata`：存储程序文件
+
+当前使用 `LoadedImage` 临时保存镜像拥有的页表、页范围、栈基址和入口，不复制整个 PCB（其中含队列、fd 和生命周期状态）：
+
+```c
+typedef struct loaded_image {
+    PageTable pagetable;
+    u64 base_size, ustack_base, entry;
+} LoadedImage;
+```
+
+定义在 `include/timeros/loader.h`。
+
+##### `get_app_data()`：找到 `.elf` 文件
+
+当前 `efs_lookup(fs_instance(), name, &inode)` 返回 inode 编号，`efs_inode()` 获得文件长度与类型，read_exact/efs_read_at 按文件偏移读取 ELF。数据经 FS → bio → Device → VirtIO，不是读取 Flash，也不是解引用 `_num_app`。内核缓冲区中的 ELF 数据和 ELF 指定的用户虚拟地址是两类地址。
+
+### 解析文件头 (`elf64_ehdr`)
+
+加载器检查 ELF magic、ELF64、小端、EM_RISCV、程序头条目大小、数量和文件边界。它没有实现动态链接/解释器，不应声称是完整 Linux ELF 校验器。结构布局必须保持字段顺序，尤其 Program Header 的 p_offset 位于 p_vaddr 之前：
+
+```c
+#ifndef TOS_LOADER_H__
+#define TOS_LOADER_H__
+
+typedef struct ProcessControlBlock ProcessControlBlock;
+
+#include <timeros/types.h>
+#include <timeros/address.h>
+#include <timeros/assert.h>
+#include <timeros/stdio.h>
 
 
-## 本轮验证记录与待确认项
+#define EI_NIDENT 16
+//所有的ASCII码都可以用“\”加数字（一般是8进制数字）来表示。
+#define ELFMAG 0x464C457FU   // 0x464C457FU  "\177ELF"
 
-本轮只修改本笔记。测试构建、固件/磁盘副本及日志置于 `/tmp/quard-star-remaining-4o2x2ve2/`，未修改项目源码、接口或构建配置。原有18章与61处图片引用均保留，检查了图片路径、代码围栏和 CRLF；前四章保留此前已校对版本。
+#define EM_RISCV 0xF3  //risc-v 对应的 e_machine 的value值
 
-| 本轮实际执行 | 结果与范围 |
-| --- | --- |
-| DT 宿主解析/匹配 | 37个场景通过；生产 dt.c/platform.c + 实际 dtc，输出隔离到临时目录 |
-| DEVICE_TREE × IRQ_DEBUG 四组合 | 4次真实编译/链接、启动 shell、运行 filetest_simple 并返回提示符，均通过 |
-| DT QEMU 矩阵，IRQ_DEBUG=1 | 5个可运行变体、8个预期停止启动变体，共13个通过；同内核替换 DTB，含原地址覆盖后查询、双 UART 原始字节与磁盘 I/O |
-| 独立 UART 固件 | 真实构建、Flash启动、连续数字和 done 输出通过 |
-| easy-fs 宿主测试 | easy-fs tests passed |
-| ELF 布局及加载窗口 | 宿主/交叉编译静态断言通过；本轮4个 kernelend 为0x80279000、0x80278000、0x80244000、0x80243000，均在6 MiB窗口内 |
+#define EI_CLASS     4 //EI_NIDENT 的 第四位
+#define ELFCLASSNONE 0
+#define ELFCLASS32   1
+#define ELFCLASS64   2
+#define ELFCLASSNUM  3
 
-QEMU 验证使用项目现有二进制与现有 OpenSBI，重编译当前 Loader/内核/用户程序和 DTS。双串口脚本原用 Unix socket，当前环境禁止该通道，本轮仅在临时测试适配层改成命名 FIFO，来宾用例不变；没有修改仓库测试脚本。没有将历史完整 sched-test、IRQ_DEBUG=0 的 DT矩阵、多 hart Domain 或物理串口校准写成本轮已执行结果。
+#define PT_LOAD 1
 
-待确认：QEMU UART baudbase=399193 的来源/校准意图，当前无法仅由 DTS 的3686400推导，已向笔记作者询问。记录实际差异与当前 divisor 行为，保留为未确认设计依据；本轮验证不补写它的设计意图。
+#define PF_X 0x1
+#define PF_W 0x2
+#define PF_R 0x4
+
+
+/**
+ * @brief  elf header 结构体定义
+ */
+typedef struct {
+    u8 e_ident[EI_NIDENT];
+    u16 e_type;
+    u16 e_machine;
+    u32 e_version;
+    u64 e_entry;
+    u64 e_phoff;
+    u64 e_shoff;
+    u32 e_flags;
+    u16 e_ehsize;
+    u16 e_phentsize;
+    u16 e_phnum;
+    u16 e_shentsize;
+    u16 e_shnum;
+    u16 e_shstrndx;
+} elf64_ehdr_t;
+
+/**
+ * @brief  program header 结构体定义
+ */
+typedef struct {
+    u32 p_type;
+    u32 p_flags;
+    u64 p_offset;
+    u64 p_vaddr;
+    u64 p_paddr;
+    u64 p_filesz;
+    u64 p_memsz;
+    u64 p_align;
+} elf64_phdr_t;
+/* Own only image resources, never copy PCB queues, lifecycle or descriptors. */
+typedef struct loaded_image {
+    PageTable pagetable;
+    u64 base_size, ustack_base, entry;
+} LoadedImage;
+/* Caller owns FS and supplies an empty initialized page table. */
+int load_elf(unsigned inode, LoadedImage *image);
+void load_initproc(void);
+
+#endif
+```
+
+### `allocproc()`：分配进程根页表、映射跳板页
+
+源码：`quard-star/os/src/task.c`，以下为 `allocproc()` 的完整函数；依赖的类型、宏及其他函数见原文件。
+
+```c
+ProcessControlBlock *allocproc(void)
+{
+    for (int i = 0; i < MAX_TASKS; i++) {
+        ProcessControlBlock *p = &processes[i];
+        if (p->used) continue;
+        memset(p, 0, sizeof(*p));
+        if (new_pagetable(&p->pagetable) < 0) return 0;
+    p->pid = nextpid++;
+    p->used = true;
+    wait_queue_init(&p->child_exit_wait);
+    fs_fd_init(p);
+    return p;
+    }
+    return 0;
+}
+```
+
+源码：`quard-star/os/src/task.c`，以下为 `new_pagetable()` 的完整函数；依赖的类型、宏及其他函数见原文件。
+
+```c
+static int new_pagetable(PageTable *pt)
+{
+    pt->root_ppn = kalloc();
+    if (!pt->root_ppn.value) return -1;
+    if (PageTable_try_map(pt, TRAMPOLINE, (u64)trampoline, PTE_R | PTE_X) < 0) {
+        kfree(pt->root_ppn);
+        pt->root_ppn.value = 0;
+        return -1;
+    }
+    return 0;
+}
+```
+
+### `load_segment()`：加载程序段
+
+当前函数名为 `load_elf()`，完整实现如下。ELF 装载依据 Program Header；Section Header 用于链接/调试，不是只有可重定位文件才有，不能混淆 e_phoff 与 p_offset。
+
+源码：`quard-star/os/src/loader.c`，以下为 `load_elf()` 的完整函数；依赖的类型、宏及其他函数见原文件。
+
+```c
+int load_elf(unsigned id, LoadedImage *proc)
+{
+    fs_assert_locked();
+    EfsDiskInode file;
+    elf64_ehdr_t ehdr;
+    if (efs_inode(fs_instance(), id, &file) < 0 || file.type != EFS_FILE ||
+        file.size < sizeof(ehdr) || read_exact(id, 0, &ehdr, sizeof(ehdr)) < 0) return -1;
+    if (*(u32 *)ehdr.e_ident != ELFMAG || ehdr.e_ident[EI_CLASS] != ELFCLASS64 ||
+        ehdr.e_ident[5] != 1 || ehdr.e_machine != EM_RISCV ||
+        ehdr.e_phentsize != sizeof(elf64_phdr_t) || ehdr.e_phnum == 0 || ehdr.e_phnum > 64 ||
+        ehdr.e_phoff > file.size ||
+        (u64)ehdr.e_phnum * ehdr.e_phentsize > file.size - ehdr.e_phoff) return -1;
+
+    u64 max_end = 0;
+    for (u16 i = 0; i < ehdr.e_phnum; ++i) {
+        elf64_phdr_t ph;
+        if (program_header(id, &ehdr, i, &ph) < 0) return -1;
+        if (ph.p_type != PT_LOAD) continue;
+        if (ph.p_filesz > ph.p_memsz || ph.p_offset > file.size ||
+            ph.p_filesz > file.size - ph.p_offset ||
+            ph.p_vaddr + ph.p_memsz < ph.p_vaddr ||
+            ph.p_vaddr + ph.p_memsz >= TRAMPOLINE ||
+            (ph.p_flags & PF_W && !(ph.p_flags & PF_R))) return -1;
+        if (ph.p_vaddr + ph.p_memsz > max_end) max_end = ph.p_vaddr + ph.p_memsz;
+    }
+    u64 stack_limit = THREAD_TRAPFRAME(MAX_THREADS - 1) -
+                      (2 * MAX_THREADS + 2) * PAGE_SIZE;
+    if (!max_end || max_end > stack_limit - PAGE_SIZE) return -1;
+    proc->base_size = PGROUNDUP(max_end);
+    proc->ustack_base = proc->base_size;
+
+    for (u16 i = 0; i < ehdr.e_phnum; ++i) {
+        elf64_phdr_t ph;
+        if (program_header(id, &ehdr, i, &ph) < 0) return -1;
+        if (ph.p_type != PT_LOAD || !ph.p_memsz) continue;
+        u64 segment_end = ph.p_vaddr + ph.p_memsz;
+        u64 file_end = ph.p_vaddr + ph.p_filesz;
+        u8 perm = PTE_U | flags_to_mmap_prot(ph.p_flags);
+        for (u64 va = PGROUNDDOWN(ph.p_vaddr); va < PGROUNDUP(segment_end); va += PAGE_SIZE) {
+            PageTableEntry *pte = find_pte(&proc->pagetable,
+                                            floor_virts(virt_addr_from_size_t(va)));
+            u64 pa;
+            if (!pte) {
+                PhysPageNum page = kalloc();
+                if (!page.value) return -1;
+                pa = phys_addr_from_phys_page_num(page).value;
+                if (PageTable_try_map(&proc->pagetable, va, pa, perm) < 0) {
+                    kfree(page);
+                    return -1;
+                }
+            } else {
+                if (!(pte->bits & PTE_U)) return -1;
+                pa = PTE2PA(pte->bits);
+                pte->bits |= perm;
+            }
+            u64 from = va > ph.p_vaddr ? va : ph.p_vaddr;
+            u64 to = va + PAGE_SIZE < file_end ? va + PAGE_SIZE : file_end;
+            if (from < to && read_exact(id, ph.p_offset + from - ph.p_vaddr,
+                                        (void *)(pa + from - va), to - from) < 0) return -1;
+        }
+    }
+    PageTableEntry *start = find_pte(&proc->pagetable,
+        floor_virts(virt_addr_from_size_t(ehdr.e_entry)));
+    if (!start || (start->bits & (PTE_U | PTE_X)) != (PTE_U | PTE_X)) return -1;
+    proc->entry = ehdr.e_entry;
+    return 0;
+}
+```
+
+第一轮检查 PT_LOAD 的文件/内存范围、溢出、W→R 和栈区边界；第二轮按页分配并复制文件部分，kalloc 已清零新页，未覆盖部分保持零。相邻段落在同页时合并权限；这不是强制 W^X 的加载器。最后检查 e_entry 所在页有 U/X，失败由 exec 的暂存镜像回滚；启动 initproc 失败则 panic。
+
+例如 p_offset=0x1000、p_vaddr=0x1800、p_filesz=5000、p_memsz=9000 时，文件读取从0x1000开始，用户地址从0x1800开始；e_phoff 只表示程序头表自身的位置。页覆盖范围应向下/向上取整。
+
+![elf段的文件大小和进程大小](./assets/elf段的文件大小和进程大小.png)
+
+<img src="./assets/解析程序段表.png" alt="解析程序段表" style="zoom:80%;" />
+
+
+
+# 

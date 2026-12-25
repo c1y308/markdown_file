@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>示例公司 嵌入式面经答题手册</title>
+<meta name="docx-page-size" content="A4">
+<style>
+:root {
+  --fs-cover-title: 28pt;
+  --fs-cover-sub: 14pt;
+  --fs-h1: 18pt;
+  --fs-h2: 14pt;
+  --fs-body: 12pt;
+  --ff-heading: "SimHei", "黑体", sans-serif;
+  --ff-body: "SimSun", "宋体", serif;
+  --ff-code: "Consolas", "Courier New", monospace;
+  --lh-body: 1.75;
+  --lh-heading: 1.4;
+  --fw-bold: 700;
+  --fw-normal: 400;
+  --color-primary: #1F4E79;
+  --color-text: #1A1A1A;
+  --color-muted: #595959;
+  --color-mark-concept: #FF0000;
+  --color-mark-thesis: #EE0000;
+  --color-mark-mechanism: #C00000;
+  --color-border: #D9D9D9;
+  --color-bg: #F2F5F9;
+  --spacing-paragraph: 0.45em;
+  --spacing-section: 1.6em;
+  --margin-page: 2.4cm;
+  --page-content-width: 15.6cm;
+}
+body {
+  max-width: var(--page-content-width);
+  margin-left: auto;
+  margin-right: auto;
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  color: var(--color-text);
+}
+@page {
+  margin: var(--margin-page);
+  @bottom-center { content: counter(page); }
+}
+@page cover {
+  margin: var(--margin-page);
+  @bottom-center { content: none; }
+}
+section[role="cover"] { page: cover; }
+
+.cover-title {
+  font-family: var(--ff-heading); font-size: var(--fs-cover-title);
+  font-weight: var(--fw-bold); color: var(--color-primary);
+  text-align: center; text-indent: 0; line-height: var(--lh-heading);
+  margin: 5.4cm 0 0.8em 0;
+}
+.cover-sub {
+  font-family: var(--ff-body); font-size: var(--fs-cover-sub);
+  color: var(--color-text); text-align: center; text-indent: 0;
+  line-height: var(--lh-body); margin: 0 0 2.4cm 0;
+}
+.cover-meta {
+  font-family: var(--ff-body); font-size: var(--fs-body);
+  color: var(--color-muted); text-align: center; text-indent: 0;
+  line-height: 2; margin: 0;
+}
+.toc-title {
+  font-family: var(--ff-heading); font-size: var(--fs-h1);
+  font-weight: var(--fw-bold); color: var(--color-primary);
+  text-align: left; text-indent: 0; line-height: var(--lh-heading);
+  margin: 0 0 1em 0;
+}
+.toc-list, .toc-list ol, .toc-list ul { list-style: none; }
+.toc-list li {
+  font-family: var(--ff-body); font-size: var(--fs-body);
+  text-align: left; line-height: 1.9;
+}
+.toc-list a { color: var(--color-text); text-decoration: none; }
+h1.chap {
+  font-family: var(--ff-heading); font-size: var(--fs-h1);
+  font-weight: var(--fw-bold); color: var(--color-primary);
+  text-align: left; text-indent: 0; line-height: var(--lh-heading);
+  margin: var(--spacing-section) 0 0.6em 0;
+}
+h2.q {
+  font-family: var(--ff-heading); font-size: var(--fs-h2);
+  font-weight: var(--fw-bold); color: var(--color-text);
+  text-align: left; text-indent: 0; line-height: var(--lh-heading);
+  margin: 1.4em 0 0.5em 0;
+}
+.p-body {
+  font-family: var(--ff-body); font-size: var(--fs-body);
+  line-height: var(--lh-body); text-align: justify; text-indent: 2em;
+  margin: 0 0 var(--spacing-paragraph) 0;
+}
+.p-kw {
+  font-family: var(--ff-body); font-size: var(--fs-body);
+  line-height: var(--lh-body); text-align: left; text-indent: 2em;
+  margin: 0 0 var(--spacing-paragraph) 0;
+}
+.p-note {
+  font-family: var(--ff-body); font-size: var(--fs-body);
+  line-height: var(--lh-body); text-align: left; text-indent: 0;
+  margin: 0 0 var(--spacing-paragraph) 0; color: var(--color-muted);
+}
+.lis {
+  font-family: var(--ff-body); font-size: var(--fs-body);
+  line-height: var(--lh-body); text-align: left;
+}
+.mono { font-family: var(--ff-code); font-size: var(--fs-body); }
+.mk-concept { color: var(--color-mark-concept); }
+.mk-thesis { color: var(--color-mark-thesis); }
+.mk-mechanism { color: var(--color-mark-mechanism); }
+table.tb { width: 100%; border-collapse: collapse; margin: 0.4em 0 1em 0; }
+th.cell, td.cell {
+  font-family: var(--ff-body); font-size: var(--fs-body);
+  text-align: left; text-indent: 0; line-height: 1.55;
+  padding: 0.35em 0.45em; border: 1px solid var(--color-border);
+}
+thead th.cell {
+  font-family: var(--ff-heading); font-weight: var(--fw-bold);
+  color: var(--color-primary); background: var(--color-bg);
+}
+caption.tcap {
+  font-family: var(--ff-heading); font-size: var(--fs-body);
+  color: var(--color-muted); text-align: left; padding: 0 0 0.3em 0;
+}
+</style>
+</head>
+<body>
+<section role="cover">
+  <p class="cover-title">示例公司 嵌入式面经答题手册</p>
+  <p class="cover-sub">格式示例 · 答题均绑定本人项目：RK3588 四足机器人运控部署、RISC-V 操作系统移植</p>
+  <p class="cover-meta">整理日期：2026 年 12 月 13 日</p>
+  <p class="cover-meta">共 2 批 · 6 道题</p>
+</section>
+<section role="cover"><nav class="doc-toc" aria-label="文档目录"><p class="toc-title">目录</p><ol class="toc-list"><li><a href="#section-1">一、题目总览</a></li><li><a href="#section-2">二、第一批（2026-12-13 一面）</a><ol><li><a href="#section-2-1">（一）为什么要给内核打 PREEMPT_RT 补丁？它解决了什么，边界在哪里？</a></li><li><a href="#section-2-2">（二）实时线程为什么还要 mlockall、绑核、单独提优先级？</a></li><li><a href="#section-2-3">（三）EtherCAT 主站怎么做到稳定的 1 kHz 周期？</a></li><li><a href="#section-2-4">（四）50 Hz 的策略推理和 1 kHz 的电机命令怎么配合？观测和动作各做了什么处理？</a></li></ol></li><li><a href="#section-3">三、第二批（2026-12-20 二面）</a><ol><li><a href="#section-3-1">（一）RISC-V 从上电到跑起操作系统，中间经过了哪些阶段？</a></li><li><a href="#section-3-2">（二）OpenSBI 的 Domain 机制解决什么问题？你用 PMP 隔离了什么？</a></li></ol></li></ol></nav></section>
+<section role="body" data-page-restart="1">
+<h1 class="chap" id="section-1">一、题目总览</h1><p class="p-body">共 2 批、6 道题，按批次归档；同一家公司的后续批次会并入本文档，新增批次在文末追加，不覆盖已有内容。表中可看出每批的考察侧重，面试前按目录直达即可。</p><table class="tb"><caption class="tcap">表 1　题目索引</caption><thead><tr><th class="cell">批次</th><th class="cell">序号</th><th class="cell">题目</th><th class="cell">方向</th><th class="cell">对应项目</th></tr></thead><tbody><tr><td class="cell">第一批</td><td class="cell">Q1</td><td class="cell">为什么要给内核打 PREEMPT_RT 补丁？它解决了什么，边界在哪里？</td><td class="cell">实时性</td><td class="cell">机器人部署</td></tr><tr><td class="cell">第一批</td><td class="cell">Q2</td><td class="cell">实时线程为什么还要 mlockall、绑核、单独提优先级？</td><td class="cell">实时性</td><td class="cell">机器人部署</td></tr><tr><td class="cell">第一批</td><td class="cell">Q3</td><td class="cell">EtherCAT 主站怎么做到稳定的 1 kHz 周期？</td><td class="cell">总线通信</td><td class="cell">机器人部署</td></tr><tr><td class="cell">第一批</td><td class="cell">Q4</td><td class="cell">50 Hz 的策略推理和 1 kHz 的电机命令怎么配合？观测和动作各做了什么处理？</td><td class="cell">控制链路</td><td class="cell">机器人部署</td></tr><tr><td class="cell">第二批</td><td class="cell">Q1</td><td class="cell">RISC-V 从上电到跑起操作系统，中间经过了哪些阶段？</td><td class="cell">启动流程</td><td class="cell">操作系统移植</td></tr><tr><td class="cell">第二批</td><td class="cell">Q2</td><td class="cell">OpenSBI 的 Domain 机制解决什么问题？你用 PMP 隔离了什么？</td><td class="cell">体系结构</td><td class="cell">操作系统移植</td></tr></tbody></table>
+<h1 class="chap" id="section-2">二、第一批（2026-12-13 一面）</h1>
+<p class="p-note">考察侧重：实时性改造、总线通信、控制链路分层。以下四题均以机器人部署项目作答。</p>
+<h2 class="q" id="section-2-1">（一）为什么要给内核打 PREEMPT_RT 补丁？它解决了什么，边界在哪里？</h2>
+<p class="p-note"><strong>考察点：</strong>是否真的做过内核级改造，能否说清抢占点，以及如何量化验证实时性</p>
+<p class="p-kw"><strong>关键词：</strong><strong>中断线程化</strong> / <strong>rtmutex 优先级继承</strong> / <strong>8250 的 .rej 冲突</strong> / <strong>cyclictest 200 μs 门限</strong> / <strong>低抖动不等于硬实时</strong></p>
+<p class="p-body">先说动机。机器人主控是 RK3588，EtherCAT 主站要求每 1 ms 完成一次收帧、算域、发帧。板卡原厂的 6.1.99 是通用内核，自旋锁临界区和中断下半部都不可抢占，一旦网卡中断或驱动临界区执行更久，用户态实时线程的最坏唤醒延迟就不可控，周期性直接 miss deadline。所以我换成了打了 rt36 实时补丁的内核。</p>
+<p class="p-body">具体做法是四步：卸载板卡原有的 image 与 headers 包；取同版本纯净源码，把 patch-6.1.99-rt36 用 <span class="mono">patch -p1</span> 打进去；用 <span class="mono">find -name "*.rej"</span> 找冲突文件逐个手工合并，冲突集中在 8250 串口驱动，rt 补丁要求控制台路径用 printk_cpu_sync 保护 IER 读写，避免控制台输出把实时线程卡住；最后编出 image 与 headers 两个 deb 包重新安装。</p>
+<p class="p-body">原理层面，补丁做的是三件事：中断线程化，硬中断只做最少应答，实际处理交给可被更高优先级抢占的内核线程；把自旋锁替换成支持优先级继承的 rtmutex，避免优先级反转；定时器与调度路径改成高精度、可抢占的形式。验证用 cyclictest，参数是 -p 99 最高实时优先级、-m 锁内存、-n 高精度睡眠、-i 1000 对应 1 ms 周期、-l 100000 跑十万次，观察最大延迟，控制在 200 μs 以内，超过这个量级 EtherCAT 就容易超时。</p>
+<p class="p-body">边界要主动交代：PREEMPT_RT 提供的是低抖动，不是硬实时的确定性保证，最坏情况仍受硬件与驱动影响。所以我在用户态又叠了一层保障，并且在 1 kHz 线程里做周期偏差统计，把抖动当作可观测指标而不是假设它不存在。</p>
+<p class="p-note"><strong>追问预判：</strong></p><ul>
+<li class="lis">优先级反转怎么发生、rtmutex 怎么破：低优先级持锁被中优先级抢占，高优先级等待时锁的所有者临时继承其优先级。</li>
+<li class="lis">为什么不直接用 XenoMax 或 RT-Thread：生态与驱动适配成本高，RK3588 的 NPU、摄像头、网络驱动都在 Linux 侧，双核方案要把控制与感知拆成两套系统。</li>
+</ul>
+<h2 class="q" id="section-2-2">（二）实时线程为什么还要 mlockall、绑核、单独提优先级？</h2>
+<p class="p-note"><strong>考察点：</strong>能否把用户态抖动来源拆成内存、调度、缓存三个维度，而不是只会背参数</p>
+<p class="p-kw"><strong>关键词：</strong><strong>page fault</strong> / <strong>MCL_CURRENT | MCL_FUTURE</strong> / <strong>isolcpus + cache 亲和</strong> / <strong>SCHED_FIFO 99</strong> / <strong>消除长尾而非降均值</strong></p>
+<p class="p-body">内核实时化只解决了内核不可抢占的问题，用户态还有三类抖动。第一类是缺页：进程看到的是虚拟地址，物理页可能不在内存，访问时触发 page fault，内核要分配页、必要时从 swap 读回、更新页表，这段耗时在实时周期里就是几十微秒到毫秒级的随机停顿。所以启动时调 <span class="mono">mlockall(MCL_CURRENT | MCL_FUTURE)</span>，既锁住当前已映射的代码段、数据段、栈和共享库，也约束后续新映射，防止运行中 new 或 mmap 出来的页再次引发缺页。</p>
+<p class="p-body">第二类是首次触栈。线程栈是懒分配的，第一脚踩到新栈页就会缺页，恰好在第一个控制周期发生。我的处理是在线程启动前把栈区按页写一遍做预取，把这个代价挪到启动阶段。</p>
+<p class="p-body">第三类是调度与缓存。普通线程会在多个核之间迁移，迁移后 L1、L2 里的热点数据和指令全部失效，重新填充 cache 的时间会体现在周期抖动上。所以把实时线程绑定到固定核，配合内核启动参数隔离该核，避免普通任务和它抢 runqueue；同时用 SCHED_FIFO 加最高优先级，保证它一旦就绪就能立即运行，不被 CFS 的时间片调度拖延。</p>
+<p class="p-body">这三件事合起来的判断依据是同一条：1 ms 周期里每一次不可预测的停顿都是 deadline 风险，优化目标不是平均延迟，而是消除长尾。</p>
+<p class="p-note"><strong>追问预判：</strong></p><ul>
+<li class="lis">mlockall 有什么代价：锁页占用物理内存，过量会导致系统整体内存紧张甚至 OOM，要对进程做内存上限约束。</li>
+<li class="lis">锁页与透明大页的关系：运行时合并会带来额外延迟，实时场景通常关闭或显式预分配。</li>
+</ul>
+<h2 class="q" id="section-2-3">（三）EtherCAT 主站怎么做到稳定的 1 kHz 周期？</h2>
+<p class="p-note"><strong>考察点：</strong>是否理解主站架构、过程数据交换机制、从站状态机，以及实际调试经验</p>
+<p class="p-kw"><strong>关键词：</strong><strong>网卡直驱绕过协议栈</strong> / <strong>receive-domain_queue-send 三步</strong> / <strong>PDO 0x1C12、0x1C13</strong> / <strong>SAFEOP 验输入后再 OP</strong> / <strong>CiA402 使能序列 + 看门狗</strong></p>
+<p class="p-body">架构上用的是 IgH EtherCAT Master。内核侧编出两个模块，ec_master.ko 是主站核心，ec_stmmac.ko 是网卡驱动，网卡被主站接管直发以太网帧，绕开内核协议栈，避免协议栈排队引入不确定延迟。用户态通过 ecrt 接口申请主站、配置从站、注册 PDO 和过程数据域。</p>
+<p class="p-body">周期任务跑在 SCHED_FIFO 的实时线程里，每 1 ms 一轮：先 ecrt_master_receive 收帧，再 ecrt_domain_process 处理域数据，读取从站反馈的 PDO，写入本周期的目标值，然后 ecrt_domain_queue 与 ecrt_master_send 发出去。为了让所有从站同步采样，使能了分布时钟，避免各从站按自身晶振采样导致的相位漂移。</p>
+<p class="p-body">从站状态机是 INIT 到 PREOP 到 SAFEOP 到 OP，每一级都有实际含义：PREOP 之前要把 PDO 映射和 SDO 参数配好，包括 CiA402 的工作模式和限位；SAFEOP 阶段只交换输入数据、输出保持安全默认值，正好用来确认编码器与状态字正常；确认无误才请求进 OP，输出才真正生效。电机使能走 CiA402 的标准序列，从 shutdown 到 switch on 再到 enable operation，任何一步状态字不匹配都不能往下走。</p>
+<p class="p-body">调试中真实遇到过两个问题：一是进不去 SAFEOP，根因是 PDO 映射与从站描述不一致，从站的 0x1C12、0x1C13 同步管理器分配没配好，主站按错误长度收发就会报错；二是启动阶段偶发死锁，属于模块加载顺序与网卡初始状态的问题，靠固定加载顺序、开机脚本里显式等待链路就绪解决。</p>
+<p class="p-note"><strong>追问预判：</strong></p><ul>
+<li class="lis">为什么不用普通网卡加协议栈：帧要经过协议栈队列与中断合并，抖动不可控，且无法保证 1 ms 内完成。</li>
+<li class="lis">丢帧或从站掉线怎么处理：主站有工作计数器，连续不匹配就降状态并报警，控制侧进入保持或安全停机。</li>
+</ul>
+<h2 class="q" id="section-2-4">（四）50 Hz 的策略推理和 1 kHz 的电机命令怎么配合？观测和动作各做了什么处理？</h2>
+<p class="p-note"><strong>考察点：</strong>控制链路的频率分层、时序对齐，以及策略部署中观测与动作的工程细节</p>
+<p class="p-kw"><strong>关键词：</strong><strong>50 Hz 推理、20 ms 一帧</strong> / <strong>观测 15 帧历史 + 缩放</strong> / <strong>限幅→缩放→偏置→关节限幅</strong> / <strong>二阶低通 100 rad/s</strong> / <strong>踝并联 雅可比转置</strong></p>
+<p class="p-body">链路按频率分成三层。最上层是策略推理，50 Hz，也就是每 20 ms 用 ONNX Runtime 跑一次网络，输出目标关节位置；中间层是命令线程，1 kHz，每 1 ms 把最新策略输出插值后连同刚度、阻尼一起下发给电机；底层是 EtherCAT 通信本身，同样是 1 ms。IMU 按自身输出率读取，在策略周期组装观测。</p>
+<p class="p-body">观测构建不是直接把当前状态丢进网络。策略训练时用的是含历史的结构，所以观测里每个分量都按 15 帧历史组织，包括基座角速度、投影重力、速度指令、步态相位、关节位置与速度的相对量、上一步动作，并按训练时的缩放系数归一化。缺历史或顺序错位，策略行为会直接崩掉，这类问题在部署里比算法本身更容易出错。</p>
+<p class="p-body">动作侧的处理顺序是固定的：先对原始动作做限幅，防止策略输出异常值时把电机命令打飞；再乘缩放系数、加偏置，映射到关节目标位置；最后按每关节的上下限再裁一次。这样即使网络输出越界，落到电机上的目标仍在安全范围内。</p>
+<p class="p-body">还有两个细节。一是力矩低通滤波，截止频率约 100 rad/s，采样周期就是命令线程的 1 ms，用二阶滤波抑制高频抖动，避免电机啸叫和机械冲击。二是踝关节是并联机构，模型末四轴里的 pitch 与 roll 分别由上下两个电机共同驱动，需要做运动学解算，把虚拟关节的指令与力矩按雅可比转置分配到两个物理电机，保证两只电机的刚度阻尼一致，否则虚拟关节会被内部对抗力矩锁死。</p>
+<p class="p-note"><strong>追问预判：</strong></p><ul>
+<li class="lis">策略 20 ms 才更新，1 ms 命令用什么填：保持并做插值，命令线程不会等推理，避免推理耗时抖动传导到电机。</li>
+<li class="lis">推理超时怎么办：命令线程按最新可用动作继续，超过阈值进入阻尼保护，不让旧动作长时间持续。</li>
+</ul>
+<h1 class="chap" id="section-3">三、第二批（2026-12-20 二面）</h1>
+<p class="p-note">考察侧重：体系结构与操作系统原理。以下两题以 RISC-V 操作系统移植项目作答。</p>
+<h2 class="q" id="section-3-1">（一）RISC-V 从上电到跑起操作系统，中间经过了哪些阶段？</h2>
+<p class="p-note"><strong>考察点：</strong>是否真正做过裸机到 OS 的全链路移植，能否说清每一级的职责与交接参数</p>
+<p class="p-kw"><strong>关键词：</strong><strong>MROM → Flash 0x20000000</strong> / <strong>FSBL 搬到 0x80000000</strong> / <strong>a0 mhartid、a1 设备树</strong> / <strong>FW_JUMP 0x80200000</strong> / <strong>fw.bin 偏移布局</strong></p>
+<p class="p-body">整个链路分五级。第一级是复位：CPU 从 MROM 的复位向量开始，处于 M 模式，可以不做任何 PMP 配置就直接通过 MMIO 访问 UART；这一级只做一件事，把 PC 跳到 Flash 基址 0x20000000。</p>
+<p class="p-body">第二级是 FSBL，也就是低级引导。它被链接到 Flash 起始处，任务是把后续固件整块搬到 DRAM 的 0x80000000，然后按约定准备好交接参数跳到 OpenSBI。这里的搬运不是简单的 memcpy，而是按字循环读 Flash 再写内存，因为此时还没有完整的 C 运行环境。</p>
+<p class="p-body">第三级是 OpenSBI，运行在 M 模式，是整条链路的枢纽。它先用汇编建立 C 运行环境和 trap 处理框架，为每个 hart 准备 scratch 区保存上下文，再进入 runtime 初始化：初始化 scratch 管理、建立 Domain 体系、做平台与 hart 的收尾配置、按 Domain 的内存区域配置 PMP，最后跳到下一级入口。本项目用的是 FW_JUMP 形态，即固定跳转地址，由设备树里的 Domain 配置把入口覆盖为 0x80200000。</p>
+<p class="p-body">第四级是 U-Boot，运行在 S 模式，负责加载内核与设备树；第五级是内核初始化，建立页表、切换特权级、挂载根文件系统、拉起第一个用户进程。</p>
+<p class="p-body">打包上这些固件拼成一个 fw.bin，按固定偏移摆放：低级引导在 0，SBI 的设备树在 0x80000，fw_jump 在 0x200000，可信域固件在 0x400000，U-Boot 与内核镜像在 0x800000。偏移错了就会出现跳飞到空白内存、或者设备树解析不到的情况。</p>
+<p class="p-note"><strong>追问预判：</strong></p><ul>
+<li class="lis">为什么 OpenSBI 要按 hart 保存 scratch：M 模式没有独立栈，多 hart 并发进入时必须靠每 hart 的 scratch 保存现场。</li>
+<li class="lis">设备树在这一链里怎么传：SBI 自身用一份设备树描述 Domain，内核设备树由 Domain 的 next-arg 传给下一级，两者职责不同。</li>
+</ul>
+<h2 class="q" id="section-3-2">（二）OpenSBI 的 Domain 机制解决什么问题？你用 PMP 隔离了什么？</h2>
+<p class="p-note"><strong>考察点：</strong>特权级、内存保护与固件层安全设计的理解深度</p>
+<p class="p-kw"><strong>关键词：</strong><strong>Domain = hart + 内存 + 设备</strong> / <strong>boot hart 冷启动</strong> / <strong>sbi_domain_finalize</strong> / <strong>按域配 PMP</strong> / <strong>t_domain 独立栈</strong></p>
+<p class="p-body">Domain 是 OpenSBI 在固件层做的资源划分机制：把一个或多个 hart、一段内存区域、一组设备访问权限打包成一个域，域之间互相不可见。它解决的是同一个 SoC 上跑多个互不信任执行体的问题，比如主操作系统与一个安全监控或实时控制固件共存。</p>
+<p class="p-body">落地方式分三步。第一步是在设备树里描述域，写明每个域的 hart 集合、可访问的内存区间、下一级入口地址与启动参数；第二步是 OpenSBI 初始化时建立域体系，确定 boot hart 负责冷启动，其余 hart 按域归属等待唤醒；第三步是 finalize 阶段按域的内存区间配置 PMP，把不属于本域的物理地址设成不可访问。</p>
+<p class="p-body">我在这个项目里加了一个可信域，独立编译成固件放在 0x400000，有自己的启动汇编和链接脚本，入口与栈都落在本域内存内，通过 SBI 调用做控制台输出。它的价值在于：越权访问会直接触发异常并由固件接管，而不是让一个域的错误踩坏另一个域的内存；同时它给后续做安全监控、独立实时任务留出了结构位置，不必改动主内核。</p>
+<p class="p-note"><strong>追问预判：</strong></p><ul>
+<li class="lis">PMP 与页表的区别：PMP 在 M 模式生效、按物理地址区间授权，页表在 S 模式按虚拟地址映射，前者是后者的边界约束。</li>
+<li class="lis">域之间如何通信：通过共享内存加 SBI 调用约定，共享区在设备树里显式声明为双方都可访问，其余一律隔离。</li>
+</ul>
+</section>
+</body>
+</html>

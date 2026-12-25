@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>高通 嵌入式面经</title>
+<meta name="docx-page-size" content="A4">
+<style>
+:root {
+  --fs-cover-title: 28pt;
+  --fs-cover-sub: 14pt;
+  --fs-h1: 18pt;
+  --fs-h2: 14pt;
+  --fs-body: 12pt;
+  --ff-heading: "SimHei", "黑体", sans-serif;
+  --ff-body: "SimSun", "宋体", serif;
+  --ff-code: "Consolas", "Courier New", monospace;
+  --lh-body: 1.75;
+  --lh-heading: 1.4;
+  --fw-bold: 700;
+  --fw-normal: 400;
+  --color-primary: #1F4E79;
+  --color-text: #1A1A1A;
+  --color-muted: #595959;
+  --color-border: #D9D9D9;
+  --color-bg: #F2F5F9;
+  --spacing-paragraph: 0.45em;
+  --spacing-section: 1.6em;
+  --margin-page: 2.4cm;
+  --page-content-width: 15.6cm;
+}
+body {
+  max-width: var(--page-content-width);
+  margin-left: auto;
+  margin-right: auto;
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  color: var(--color-text);
+}
+@page {
+  margin: var(--margin-page);
+  @bottom-center { content: counter(page); }
+}
+@page cover {
+  margin: var(--margin-page);
+  @bottom-center { content: none; }
+}
+section[role="cover"] { page: cover; }
+
+.cover-title {
+  font-family: var(--ff-heading); font-size: var(--fs-cover-title);
+  font-weight: var(--fw-bold); color: var(--color-primary);
+  text-align: center; text-indent: 0; line-height: var(--lh-heading);
+  margin: 5.4cm 0 0.8em 0;
+}
+.cover-sub {
+  font-family: var(--ff-body); font-size: var(--fs-cover-sub);
+  color: var(--color-text); text-align: center; text-indent: 0;
+  line-height: var(--lh-body); margin: 0 0 2.4cm 0;
+}
+.cover-meta {
+  font-family: var(--ff-body); font-size: var(--fs-body);
+  color: var(--color-muted); text-align: center; text-indent: 0;
+  line-height: 2; margin: 0;
+}
+.toc-title {
+  font-family: var(--ff-heading); font-size: var(--fs-h1);
+  font-weight: var(--fw-bold); color: var(--color-primary);
+  text-align: left; text-indent: 0; line-height: var(--lh-heading);
+  margin: 0 0 1em 0;
+}
+.toc-list, .toc-list ol, .toc-list ul { list-style: none; }
+.toc-list li {
+  font-family: var(--ff-body); font-size: var(--fs-body);
+  text-align: left; line-height: 1.9;
+}
+.toc-list a { color: var(--color-text); text-decoration: none; }
+h1.chap {
+  font-family: var(--ff-heading); font-size: var(--fs-h1);
+  font-weight: var(--fw-bold); color: var(--color-primary);
+  text-align: left; text-indent: 0; line-height: var(--lh-heading);
+  margin: var(--spacing-section) 0 0.6em 0;
+}
+h2.q {
+  font-family: var(--ff-heading); font-size: var(--fs-h2);
+  font-weight: var(--fw-bold); color: var(--color-text);
+  text-align: left; text-indent: 0; line-height: var(--lh-heading);
+  margin: 1.4em 0 0.5em 0;
+}
+.p-body {
+  font-family: var(--ff-body); font-size: var(--fs-body);
+  line-height: var(--lh-body); text-align: justify; text-indent: 2em;
+  margin: 0 0 var(--spacing-paragraph) 0;
+}
+.p-kw {
+  font-family: var(--ff-body); font-size: var(--fs-body);
+  line-height: var(--lh-body); text-align: left; text-indent: 2em;
+  margin: 0 0 var(--spacing-paragraph) 0;
+}
+.p-note {
+  font-family: var(--ff-body); font-size: var(--fs-body);
+  line-height: var(--lh-body); text-align: left; text-indent: 0;
+  margin: 0 0 var(--spacing-paragraph) 0; color: var(--color-muted);
+}
+.lis {
+  font-family: var(--ff-body); font-size: var(--fs-body);
+  line-height: var(--lh-body); text-align: left;
+}
+.mono { font-family: var(--ff-code); font-size: var(--fs-body); }
+table.tb { width: 100%; border-collapse: collapse; margin: 0.4em 0 1em 0; }
+th.cell, td.cell {
+  font-family: var(--ff-body); font-size: var(--fs-body);
+  text-align: left; text-indent: 0; line-height: 1.55;
+  padding: 0.35em 0.45em; border: 1px solid var(--color-border);
+}
+thead th.cell {
+  font-family: var(--ff-heading); font-weight: var(--fw-bold);
+  color: var(--color-primary); background: var(--color-bg);
+}
+caption.tcap {
+  font-family: var(--ff-heading); font-size: var(--fs-body);
+  color: var(--color-muted); text-align: left; padding: 0 0 0.3em 0;
+}
+</style>
+</head>
+<body>
+<section role="cover">
+  <p class="cover-title">高通 嵌入式面经</p>
+  <p class="cover-sub">实习一面 · 答题绑定个人项目：RK3588 四足机器人运控部署、RISC-V 操作系统移植</p>
+  <p class="cover-meta">整理日期：2026 年 12 月 13 日</p>
+  <p class="cover-meta">共 1 批 · 9 道题</p>
+</section>
+<section role="cover"><nav class="doc-toc" aria-label="文档目录"><p class="toc-title">目录</p><ol class="toc-list"><li><a href="#section-1">一、题目总览</a></li><li><a href="#section-2">二、第一批（2026-12-13 实习一面）</a><ol><li><a href="#section-2-1">（一）虚拟内存的作用</a></li><li><a href="#section-2-2">（二）软链接和硬链接的区别</a></li><li><a href="#section-2-3">（三）mmap 的作用</a></li><li><a href="#section-2-4">（四）缺页故障如何区分类型</a></li><li><a href="#section-2-5">（五）什么是临界区</a></li><li><a href="#section-2-6">（六）RTOS 中延时底层做了什么操作</a></li><li><a href="#section-2-7">（七）队列写满了怎么办</a></li><li><a href="#section-2-8">（八）缓存一致性是怎么解决的</a></li><li><a href="#section-2-9">（九）内核页表和用户态页表怎么切换</a></li></ol></li></ol></nav></section>
+<section role="body" data-page-restart="1">
+<h1 class="chap" id="section-1">一、题目总览</h1><p class="p-body">共 1 批、9 道题，按批次归档；同一家公司的后续批次会并入本文档，新增批次在文末追加，不覆盖已有内容。表中可看出每批的考察侧重，面试前按目录直达即可。</p><table class="tb"><caption class="tcap">表 1　题目索引</caption><thead><tr><th class="cell">批次</th><th class="cell">序号</th><th class="cell">题目</th><th class="cell">方向</th><th class="cell">对应项目</th></tr></thead><tbody><tr><td class="cell">第一批</td><td class="cell">Q1</td><td class="cell">虚拟内存的作用</td><td class="cell">内存管理</td><td class="cell">操作系统移植</td></tr><tr><td class="cell">第一批</td><td class="cell">Q2</td><td class="cell">软链接和硬链接的区别</td><td class="cell">文件系统</td><td class="cell">机器人部署</td></tr><tr><td class="cell">第一批</td><td class="cell">Q3</td><td class="cell">mmap 的作用</td><td class="cell">内存管理</td><td class="cell">机器人部署</td></tr><tr><td class="cell">第一批</td><td class="cell">Q4</td><td class="cell">缺页故障如何区分类型</td><td class="cell">内存管理</td><td class="cell">操作系统移植</td></tr><tr><td class="cell">第一批</td><td class="cell">Q5</td><td class="cell">什么是临界区</td><td class="cell">并发</td><td class="cell">机器人部署</td></tr><tr><td class="cell">第一批</td><td class="cell">Q6</td><td class="cell">RTOS 中延时底层做了什么操作</td><td class="cell">实时内核</td><td class="cell">机器人部署</td></tr><tr><td class="cell">第一批</td><td class="cell">Q7</td><td class="cell">队列写满了怎么办</td><td class="cell">并发</td><td class="cell">机器人部署</td></tr><tr><td class="cell">第一批</td><td class="cell">Q8</td><td class="cell">缓存一致性是怎么解决的</td><td class="cell">体系结构</td><td class="cell">机器人部署</td></tr><tr><td class="cell">第一批</td><td class="cell">Q9</td><td class="cell">内核页表和用户态页表怎么切换</td><td class="cell">内存管理</td><td class="cell">操作系统移植</td></tr></tbody></table>
+<h1 class="chap" id="section-2">二、第一批（2026-12-13 实习一面）</h1>
+<p class="p-note">考察侧重：虚拟内存、文件系统、缺页异常、并发与 RTOS 基础、cache 一致性、地址空间切换。九题均可用操作系统移植项目作答，其中 mmap、临界区、队列、cache 一致性可转机器人部署项目。</p>
+<h2 class="q" id="section-2-1">（一）虚拟内存的作用</h2>
+<p class="p-note"><strong>考察点：</strong>是否理解地址空间抽象、隔离与按需分配的统一设计，而不是只会说“扩大内存”（方向：内存管理 · 项目：操作系统移植）</p>
+<p class="p-kw"><strong>关键词：</strong>地址空间抽象与隔离 / MMU 越权异常 / 按需调页 / swap 扩展容量 / 共享库与 COW / 页表 + satp + sfence.vma / M 模式只靠 PMP / 实时场景用 mlockall 压制缺页</p>
+<p class="p-body">虚拟内存的第一层作用是地址空间抽象与隔离。每个进程看到一套独立的、从固定地址开始的连续地址空间，进程之间互相不可见；越权访问由 MMU 在地址翻译时判定并触发异常，而不是靠软件检查。这样链接器可以按固定地址布局程序，不需要关心物理内存实际落在哪里。</p>
+<p class="p-body">第二层是按需分配与容量扩展。页表项可以先标记为无效，第一次访问触发缺页，再由内核决定是补一个零页、从文件页缓存映射，还是从 swap 读回。物理内存因此变成了页缓存加交换区的整体，逻辑可用内存可以超过物理内存。</p>
+<p class="p-body">第三层是共享与映射。同一块物理页可以映射到多个进程的地址空间，共享库、共享内存、父子进程的 fork 写时复制都依赖这一点；文件也可以直接映射进地址空间，读写即访问页缓存。</p>
+<p class="p-body">我的操作系统移植项目里，这一层是 S 模式启用分页后才成立的：内核建立页表、把页表基址写入 satp、执行 sfence.vma 刷 TLB，此后所有访存都要经过 MMU，M 模式的 OpenSBI 不做地址翻译、只靠 PMP 限制物理区间。机器人项目则从反面用到它：虚拟内存带来的缺页是实时周期的抖动源，所以用 mlockall 把页锁死，本质上是把虚拟内存的按需调页能力主动让渡掉一部分。</p>
+<p class="p-note"><strong>追问预判：</strong></p><ul>
+<li class="lis">虚拟内存带来的代价：多一次地址翻译，靠 TLB 缓解；缺页与换页引入不确定延迟，实时系统要显式规避。</li>
+<li class="lis">为什么进程不能直接访问物理地址：失去隔离与重定位能力，也无法实现共享与按需分配，任何越界都会破坏其他进程。</li>
+</ul>
+<h2 class="q" id="section-2-2">（二）软链接和硬链接的区别</h2>
+<p class="p-note"><strong>考察点：</strong>是否清楚 inode 与目录项的关系，以及跨文件系统、删除行为、目录限制这些边界（方向：文件系统 · 项目：机器人部署）</p>
+<p class="p-kw"><strong>关键词：</strong>inode + 链接计数 / 目录项 dirent / 硬链接不能跨文件系统 / 一般不给目录建硬链接 / 软链接是独立文件的路径字符串 / 悬空链接 / 解析开销 / current 软链接 + rename 原子切换</p>
+<p class="p-body">硬链接是多个目录项指向同一个 inode。inode 里维护链接计数，新建硬链接计数加一，删除只是把计数减一，减到零且没有进程打开，数据和 inode 才真正释放。因为 inode 编号只在单个文件系统内唯一，硬链接不能跨文件系统；同时为避免目录成环，一般不允许对目录建硬链接。</p>
+<p class="p-body">软链接也叫符号链接，本身是一个独立文件，有自己独立的 inode，文件内容是目标路径字符串。它可以跨文件系统，也可以指向不存在的目标，形成悬空链接；访问时内核逐级解析路径，多一次查找开销，路径太长还有解析层数限制。</p>
+<p class="p-body">两者的实际选择依据很清楚：要的是同一个文件的多个名字，用硬链接，删除任意一个名字数据都还在；要的是“指向某个位置”，或者要跨文件系统、要指向目录，用软链接。</p>
+<p class="p-body">我的机器人部署里，配置与模型路径是在 YAML 里写死的绝对路径，如果要支持多版本共存与热切换，正确做法是用一个 current 软链接指向版本目录，切换时先创建新链接再用 rename 原子替换，避免读到半个状态；这里不能用硬链接，因为目标常常是目录，且版本目录可能在不同挂载点。这也是软硬链接区别在实际工程里的落点。</p>
+<p class="p-note"><strong>追问预判：</strong></p><ul>
+<li class="lis">删除源文件后软链接会怎样：链接仍在，访问时返回 ENOENT，即悬空链接；硬链接不受影响，因为数据由 inode 存活。</li>
+<li class="lis">为什么软链接可以指向目录而硬链接不行：目录硬链接会破坏文件系统树的有向无环结构，导致遍历成环与父目录引用计数混乱。</li>
+</ul>
+<h2 class="q" id="section-2-3">（三）mmap 的作用</h2>
+<p class="p-note"><strong>考察点：</strong>是否理解 mmap 作为用户态与内核的数据通道，以及它在零拷贝与设备映射上的价值（方向：内存管理 · 项目：机器人部署）</p>
+<p class="p-kw"><strong>关键词：</strong>文件 / 匿名 / 设备三类映射 / 零拷贝直读页缓存 / MAP_SHARED 与 MAP_PRIVATE / 写时复制 COW / 按需调页首次访问缺页 / ecrt 过程数据域 mmap 到用户态 / ioremap 与设备映射 / mlockall + 预热压缺页</p>
+<p class="p-body">mmap 把文件、匿名内存或设备内存映射进进程地址空间，之后用普通指针访存即可，不再需要 read/write 的系统调用与内核缓冲区拷贝。按用途分三类：文件映射把页缓存直接映射给用户态，读写都在页缓存上；匿名映射用于大块内存分配，malloc 的大块请求就走这条路；设备映射把物理地址或内核缓冲区映射到用户态，用于寄存器访问和共享数据。</p>
+<p class="p-body">两个关键语义是 MAP_SHARED 与 MAP_PRIVATE。共享映射的修改会回写文件、对其他映射者可见；私有映射用写时复制，写入时分配新页，原页不动，典型就是加载可执行文件的正文段。映射本身不分配物理页，第一次访问才触发缺页，由内核把文件页读进页缓存并补页表项。</p>
+<p class="p-body">机器人项目里有两处直接用到。一是 EtherCAT 主站：用户态通过 ecrt 拿到过程数据域的指针，这块内存是主站在内核侧分配后 mmap 到用户态的，所以 1 ms 周期里读写 PDO 只是一次内存访问，没有 copy_to_user，这是能守住周期预算的前提。二是模型加载与日志，映射文件比整块读入更省内存。</p>
+<p class="p-body">反面也要讲清楚：mmap 的按需调页意味着运行中随时可能缺页，匿名页还可能被回收，对 1 ms 周期是抖动风险。所以实时线程启动时先 mlockall 锁页，并把要用的缓冲区预热一遍，把缺页代价全部挪到启动阶段。</p>
+<p class="p-note"><strong>追问预判：</strong></p><ul>
+<li class="lis">mmap 与 read/write 的取舍：mmap 省一次拷贝、适合随机访问大文件；小文件顺序读用 read 更简单，且 mmap 有页对齐与映射粒度开销。</li>
+<li class="lis">映射区被回收怎么办：匿名页可被换出，文件映射页由页缓存回写，实时场景下靠 mlock 阻止回收，否则访问时会重新缺页。</li>
+</ul>
+<h2 class="q" id="section-2-4">（四）缺页故障如何区分类型</h2>
+<p class="p-note"><strong>考察点：</strong>能否从硬件异常码与软件 VMA 两条线索判断缺页类别，并对应到不同处理路径（方向：内存管理 · 项目：操作系统移植）</p>
+<p class="p-kw"><strong>关键词：</strong>x86 error code 位 / scause 编码读 / 写 / 取指缺页 / stval 出错地址 / 查 VMA 判合法性 / minor 只需补映射 / major 需要读盘 / 保护性缺页走 COW / SIGSEGV 与 SIGBUS / min_flt maj_flt 验证</p>
+<p class="p-body">第一层依据来自硬件。地址翻译失败时 MMU 抛出异常，附带的信息足以区分大致类型：x86 的 page fault error code 有 present、write、user、reserved 等位，能直接看出是页不存在、写只读页、还是用户态访问了内核页；RISC-V 用 scause 编码异常类型，指令缺页、读缺页、写缺页分别是不同编号，stval 给出出错的虚拟地址。这一步只回答“哪种访问失败”，还不算分类完成。</p>
+<p class="p-body">第二层依据来自软件，核心是查 VMA。内核的缺页处理先按出错地址找到所属的虚拟内存区域：找不到 VMA，说明是野指针，直接给进程发 SIGSEGV；找到 VMA 但权限不匹配，例如向只读私有映射写入，属于保护性缺页，走写时复制；VMA 合法且权限正确，则看页表项与后备存储的状态，页已在页缓存中只需补映射的是 minor fault，页不在内存需要读盘的是 major fault，访问超出文件末尾则给 SIGBUS。</p>
+<p class="p-body">所以完整判断链是：硬件给出访问类型与地址，软件查 VMA 判断合法性，再看后备页状态判断是否需要 IO。三类处理的代价差一个数量级，minor 是微秒级，major 是毫秒级，这也解释了为什么实时系统最怕 major fault。</p>
+<p class="p-body">我的操作系统移植项目里，trap 入口第一步就是解析 scause：最高位区分中断与异常，低位编码具体异常，配合 stval 拿到出错地址，这与我上面讲的硬件层判断完全对应；页表建立与 satp 切换在 S 模式完成，M 模式的 OpenSBI 不参与缺页。机器人项目里则用 /proc/pid/stat 的 min_flt 与 maj_flt 做验证：加 mlockall 与栈预取之后，运行期的 major fault 应当归零，minor fault 只在启动阶段出现。</p>
+<p class="p-note"><strong>追问预判：</strong></p><ul>
+<li class="lis">minor 与 major 的耗时差距：minor 仅更新页表并刷 TLB，微秒级；major 要发起块设备 IO，毫秒级，实时周期里不可接受。</li>
+<li class="lis">为什么野指针是 SIGSEGV 而越界读文件是 SIGBUS：前者根本没有合法映射，后者映射合法但访问位置超出文件实际长度，语义不同。</li>
+</ul>
+<h2 class="q" id="section-2-5">（五）什么是临界区</h2>
+<p class="p-note"><strong>考察点：</strong>并发互斥的基本功：定义、不变量、实现手段与使用约束（方向：并发 · 项目：机器人部署）</p>
+<p class="p-kw"><strong>关键词：</strong>共享资源与不变量 / 关中断 / 关抢占 / 自旋锁 vs 互斥锁 / 持锁不睡眠 / 锁顺序防死锁 / 双缓冲 + 指针原子交换 / 临界区只做切换不做计算 / rtmutex 优先级继承</p>
+<p class="p-body">临界区是访问共享资源、且必须互斥执行的一段代码。判断标准不是代码长短，而是这段代码执行期间会不会破坏某个不变量：例如“读改写”共享计数器、链表的插入删除、缓冲区读写指针的更新，中间状态一旦被另一个执行流看到就会出错。</p>
+<p class="p-body">实现手段按上下文选：单核且临界区极短，可以直接关中断或关抢占；多核不允许睡眠的上下文，用自旋锁，等锁时原地忙等；可能长时间持锁、允许睡眠的场景，用互斥锁或信号量，等锁时让出 CPU；只涉及单个变量的原子性，用原子操作或无锁结构，避免锁本身的开销。</p>
+<p class="p-body">三条约束要主动说：临界区要尽量短，持锁期间不做 IO、不睡眠、不调用可能阻塞的函数；加锁顺序要全局统一，否则两个线程反向加锁必然死锁；自旋锁在单核上纯属浪费，在多核上才有意义。</p>
+<p class="p-body">机器人项目里的具体例子是两个线程共享动作缓冲区：50 Hz 推理线程写、1 kHz 命令线程读。如果直接用一把互斥锁保护整个缓冲区，推理线程持锁做数据处理时会把命令线程挡住，1 ms 周期立刻超时。我的做法是双缓冲加指针原子交换：推理线程写备用缓冲区，写完后只做一次指针交换，临界区就是一条指针赋值；命令线程永远读当前指针，不阻塞、不等待，最坏情况只是晚一个周期拿到新数据。这是“临界区只做状态切换、不做计算”的典型用法。</p>
+<p class="p-note"><strong>追问预判：</strong></p><ul>
+<li class="lis">自旋锁为什么不能在单核上用：自旋期间持有者根本没机会运行，等于死等；单核上应关抢占或关中断。</li>
+<li class="lis">优先级反转与临界区的关系：低优先级任务持锁被中优先级抢占，高优先级等锁被无限延迟，实时内核用优先级继承解决。</li>
+</ul>
+<h2 class="q" id="section-2-6">（六）RTOS 中延时底层做了什么操作</h2>
+<p class="p-note"><strong>考察点：</strong>是否理解延时是调度器行为而不是空转，能否说清 tick、阻塞链表与上下文切换（方向：实时内核 · 项目：机器人部署）</p>
+<p class="p-kw"><strong>关键词：</strong>就绪链表与延时链表 / 阻塞而非忙等 / SysTick 每 tick 检查到期 / PendSV 做上下文切换 / tick 决定延时粒度 / vTaskDelayUntil 绝对时间防漂移 / clock_nanosleep + TIMER_ABSTIME / hrtimer 唤醒 RT 线程</p>
+<p class="p-body">以 FreeRTOS 为例，vTaskDelay 完全不是忙等。它把当前任务从就绪链表摘下，挂进延时链表，记录唤醒时刻或剩余 tick 数，然后主动触发一次调度，切到当前最高优先级的就绪任务。这个任务在延时期间不占用任何 CPU，也不参与调度竞争。</p>
+<p class="p-body">时间推进靠 tick 中断。SysTick 每 1 ms 进来一次，tick 计数加一，检查延时链表里是否有任务到期，到期的移回就绪链表；如果被唤醒的任务优先级高于当前运行任务，就在中断退出前挂起 PendSV 异常，在 PendSV 里完成上下文切换——把寄存器现场压入任务栈、换栈指针、恢复新任务现场。用 PendSV 而不是直接在中断里切换，是为了保证切换发生在所有中断处理完之后。</p>
+<p class="p-body">精度上，tick 是延时的时间粒度，1 ms 的 tick 就做不到 100 μs 的精确延时；而且相对延时会有累积漂移，所以周期任务应该用 vTaskDelayUntil 按绝对时间对齐。要亚毫秒精度，只能提高 tick 频率或用硬件定时器加忙等。</p>
+<p class="p-body">我的两个项目都不是 RTOS，用的是 Linux 加实时补丁，但延时的语义是同一套：命令线程用 clock_nanosleep 加 CLOCK_MONOTONIC 与 TIMER_ABSTIME，睡到下一个周期起点，而不是每次睡 1 ms，这样不会因为唤醒延迟累积漂移；内核侧对应的是 hrtimer 到期唤醒 RT 线程，等价于 RTOS 里 tick 到期把任务放回就绪队列、再触发调度。真正的差别是 Linux 的定时精度在微秒级，而 tick 型 RTOS 受限于 tick 周期。</p>
+<p class="p-note"><strong>追问预判：</strong></p><ul>
+<li class="lis">为什么用 PendSV 而不是在 SysTick 里直接切换：SysTick 优先级高，切换过程可能被其他中断打断，放到最低优先级的 PendSV 里能保证现场切换完整。</li>
+<li class="lis">短延时为什么反而用忙等：几微秒的延时若走阻塞唤醒，调度开销比延时本身还大，且唤醒时刻不可控。</li>
+</ul>
+<h2 class="q" id="section-2-7">（七）队列写满了怎么办</h2>
+<p class="p-note"><strong>考察点：</strong>是否从接口语义上升到数据语义：不同数据在队列满时该丢谁、该不该阻塞（方向：并发 · 项目：机器人部署）</p>
+<p class="p-kw"><strong>关键词：</strong>xQueueSend 阻塞与超时 / errQUEUE_FULL / FromISR 不可阻塞 / xQueueOverwrite 仅长度 1 / 背压 / 丢旧 / 丢新 / 扩容 / 按数据语义选策略 / 环形缓冲覆盖最旧 / 双缓冲快照避免阻塞</p>
+<p class="p-body">先看接口层面 RTOS 给了什么手段。FreeRTOS 的 xQueueSend 带一个阻塞超时参数：队列满时任务会按优先级进入等待列表，等别的任务取走元素腾出空间，超时则返回队列满的错误码；中断上下文用 FromISR 版本，不允许阻塞，只能立刻返回成功或失败；还有 xQueueOverwrite，只对长度为 1 的队列有效，直接覆盖旧值。</p>
+<p class="p-body">再往上一层是策略选择，这才是面试官想听的。队列满时有四种处理：阻塞背压，让生产者等；丢最旧，覆盖写入，保证消费者拿到的总是最新数据；丢最新，直接拒绝本次写入；以及扩容或分流。选哪种取决于数据语义——控制指令既不能丢也不能覆盖旧值，丢掉新指令会导致执行过期动作；传感器采样则相反，旧数据没有价值，丢旧保新才是对的。</p>
+<p class="p-body">我的机器人部署里就是按这个原则分的。IMU 经 CAN 解析出来的姿态数据，用环形缓冲加覆盖最旧：推理线程只关心最新一帧，历史帧由观测里的 15 帧窗口自己维护，所以队列满时覆盖不会造成信息损失。策略输出的动作则不允许丢，用双缓冲保证命令线程始终能读到最新一帧完整数据，读写双方都不阻塞。也就是说，我不是靠调大队列或加阻塞超时来解决问题，而是把“快照语义”设计进数据结构，让队列满这件事根本不发生。</p>
+<p class="p-note"><strong>追问预判：</strong></p><ul>
+<li class="lis">ISR 里为什么不能阻塞：中断上下文没有任务控制块、不能挂起，阻塞会破坏中断返回路径。</li>
+<li class="lis">覆盖式队列的风险：消费者若处理慢会一直看到新数据、旧数据被静默丢弃，需要配套丢帧计数做可观测性。</li>
+</ul>
+<h2 class="q" id="section-2-8">（八）缓存一致性是怎么解决的</h2>
+<p class="p-note"><strong>考察点：</strong>能否把 CPU 核间一致性与 CPU-设备一致性分开讲，而不是混成一个概念（方向：体系结构 · 项目：机器人部署）</p>
+<p class="p-kw"><strong>关键词：</strong>核间靠 MESI 总线监听 / 软件只需屏障与原子操作 / CPU-DMA 需软件维护 / dma_alloc_coherent 不可缓存 / dma_sync 双向：for_device / for_cpu / 伪共享与 cache line 对齐 / 绑核的 cache 亲和动机 / RISC-V fence 指令</p>
+<p class="p-body">要分成两个层面，混在一起讲是常见失分点。第一个层面是多核 CPU 之间，这是硬件保证的：通过总线监听或目录协议维护 MESI 一类的状态机，同一地址不会在两个核的 cache 里同时处于可写状态。软件层面只需要用内存屏障和原子操作约束访问顺序，不需要手动刷 cache。</p>
+<p class="p-body">第二个层面是 CPU 与 DMA 设备之间，硬件通常不参与一致性维护，必须软件处理。两种做法：分配时就要求一致性内存，即 dma_alloc_coherent，映射为不可缓存，代价是访问慢；或者普通内存加显式维护，刷 cache 与失效 cache 分别用 dma_sync_single_for_device 和 for_cpu。方向搞反就会出现设备读到旧数据、或 CPU 读到过期描述符。</p>
+<p class="p-body">还有一个工程上的坑是伪共享。两个无关变量落在同一条 cache line 上，两个核各自频繁写，协议会不停让对方的行失效，性能掉一个量级。解决办法是按 cache line 对齐加填充，让热点变量独占一行。</p>
+<p class="p-body">我的机器人部署里三处相关。EtherCAT 网卡走 stmmac 驱动，收发描述符与报文缓冲必须按非一致平台的规则处理，否则主站会在某一周期读到上一轮的描述符；实时线程绑核除了避免迁移，另一半动机就是 cache 亲和，迁移后 L1、L2 全部失效，重新填充的代价直接体现为周期抖动；线程间共享的观测缓冲区按 cache line 对齐并保证单写者，避免伪共享。操作系统移植项目里对应的是 RISC-V 的 fence 指令，内核在访问 MMIO 与共享内存前后插 fence，保证访存顺序不被重排。</p>
+<p class="p-note"><strong>追问预判：</strong></p><ul>
+<li class="lis">为什么一致性内存访问慢：绕过 cache 直接访问内存，每次读写都是内存延迟，适合描述符这种低频小结构，不适合大数据搬运。</li>
+<li class="lis">只刷不失效会怎样：CPU 写的数据没推到内存，设备 DMA 读到旧值；只失效不刷则在设备写回后 CPU cache 里仍是旧副本。</li>
+</ul>
+<h2 class="q" id="section-2-9">（九）内核页表和用户态页表怎么切换</h2>
+<p class="p-note"><strong>考察点：</strong>是否理解页表基址寄存器的作用，以及系统调用并不切换页表这个关键事实（方向：内存管理 · 项目：操作系统移植）</p>
+<p class="p-kw"><strong>关键词：</strong>一套页表 + 内核高半区映射 / CR3 与 satp / 进程切换时才换 / 系统调用不换页表 / sfence.vma 刷 TLB / ASID 与 PCID 避免全刷 / KPTI 才真的切两套 / M 模式无分页只有 PMP</p>
+<p class="p-body">先纠正一个常见误解：通常情况下并不存在“内核页表”和“用户页表”两套互不相干的页表。每个进程有一套页表，内核地址空间的那部分映射被写进每个进程页表的高半区，所以内核态和用户态共享同一套页表的同一份内核映射。所谓切换，实质是切换页表基址寄存器：x86 写 CR3，RISC-V 写 satp 的 PPN 字段，切换后必须失效旧 TLB，RISC-V 用 sfence.vma。</p>
+<p class="p-body">切换时机只在进程切换时发生，由调度器在切换任务时把新进程的页表基址装进寄存器。系统调用和中断进入内核不切换页表，因为同一套页表里本来就有内核映射，此时只切换特权级、换内核栈。这是理解“用户态和内核态切换为什么便宜”的关键。</p>
+<p class="p-body">两个优化要知道。一是地址空间标识：RISC-V 的 satp 里有 ASID 字段，x86 有 PCID，给不同进程分配不同标识后，切换时不必全量刷 TLB，只失效对应标识的项。二是内核页表隔离 KPTI：为缓解 Meltdown，用户态页表里只保留极少量内核入口代码，其余内核映射移除，这时进出内核才真的需要切换页表基址，代价是每次系统调用多两次 CR3 写入与 TLB 失效。</p>
+<p class="p-body">我的操作系统移植项目里，这条链是启动阶段的关键一步：S 模式初始化时建立页表、把根页表物理地址写入 satp、执行 sfence.vma 生效，之后内核与用户程序才真正跑在虚拟地址上；而在 M 模式的 OpenSBI 阶段根本没有分页，只有 PMP 限制物理访问区间，所以从 M 到 S 的这次跳转同时也是从物理地址世界进入虚拟地址世界的边界。</p>
+<p class="p-note"><strong>追问预判：</strong></p><ul>
+<li class="lis">为什么系统调用不需要切换页表：内核映射在用户页表里已经存在，只需提升特权级并切换到内核栈。</li>
+<li class="lis">TLB 不刷会怎样：残留的旧映射会让进程访问到上一个进程的物理页，轻则数据错乱，重则安全漏洞。</li>
+</ul>
+</section>
+</body>
+</html>

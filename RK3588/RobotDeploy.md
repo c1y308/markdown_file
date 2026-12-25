@@ -6576,7 +6576,7 @@ void RobotInterface::record_policy_frame(const InferenceRecord& record) {
 
 # 脉塔电机
 
-### `set_target_velocity()`：设置速度
+## `set_target_velocity()`：设置速度
 
 ``` c++
 private:
@@ -6601,9 +6601,7 @@ void RobotInterface::set_target_velocity(double vx, double vy, double yaw_rate) 
 }
 ```
 
-### `policy_step()`：执行一次策略闭环
-
-# 脉塔电机
+## `policy_step()`：执行一次策略闭环
 
 ## EtherCAT
 
